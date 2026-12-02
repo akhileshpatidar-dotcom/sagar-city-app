@@ -2747,6 +2747,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
         }
 
         function getRevenueCategoryTargetDcs() {
+            if (activeViewLevel === "DC" && !activeDC) { const pendAllZ_ = scPendAllZones_(); if (pendAllZ_.length) return pendAllZ_; } // Pending DO List "All Zones"
             if (activeViewLevel === "DC") return [activeDC].filter(Boolean);
             if (activeViewLevel === "DIVISION") return scRevVisDivDcs_(activeDiv);
             return scRevVisAllDcs_();
