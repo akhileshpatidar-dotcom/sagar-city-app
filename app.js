@@ -25630,7 +25630,22 @@ const MASTER_SECURE_API_URL = "";        (function () {
             try {
                 if (force) scPubPaidMetaAt_ = 0;
                 const meta = await scPubPaidMeta_();
-                if (!meta) return false;
+                if (!meta) {
+                    // SAGAR: public cache sheet nahi hai - "LAST UPLOAD" backend ke upload-mark se (har Zone ka aakhri Division upload).
+                    await Promise.all((dcs || []).map(async (dc) => {
+                        try {
+                            const k = normalizeDcName(dc);
+                            const r = await fetchWithTimeout(`${revenueCollectionSubmitScriptUrl}?action=getDivisionUploadMark&dc_name=${encodeURIComponent(k)}&t=${Date.now()}`, { cache: "no-store" }, 20000);
+                            const j = await r.json();
+                            const m = String(j && j.date || "").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+                            if (!m) return;
+                            const t = String(j.time || "").match(/(\d{1,2}):(\d{2})/);
+                            const ms = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), t ? Number(t[1]) : 0, t ? Number(t[2]) : 0).getTime();
+                            if (ms > Number(scDivLastUp_[k] || 0)) scDivLastUp_[k] = ms;
+                        } catch (_) {}
+                    }));
+                    return true;
+                }
                 (dcs || []).forEach((dc) => {
                     const k = normalizeDcName(dc);
                     const sig = meta[k] ? String(meta[k].sig || "") : "";
