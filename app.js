@@ -258,6 +258,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
         let revenueCollectionLoadedByDc = {};
         let currentRevenueRecord = null;
         let revenueTdPhotoDataUrl = "", revenueTdPhotoName = "";
+        let revenueTdPhotos = [], revenueTdGeo = null, sagarGpsLastMeta_ = null; // ACTION TAKEN: up to 3 GPS photos
         let revenuePaidUploadUnlocked = false;
         let revenueUploadedPaidCache = {};
         // 2026-10-28 (USER REQUEST - report speed): Master rows / Cash List rows har report me dobara-dobara na banen -
@@ -7704,7 +7705,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
             if (body) body.innerHTML = renderProgressRevenueBodyInner();
         }
 
-        // UPDATE 125 (2026-10-29, USER REQUEST): Live Revenue progress report (Circle/Division/DC) me "TD by Staff" ke neeche
+        // UPDATE 125 (2026-10-29, USER REQUEST): Live Revenue progress report (Circle/Division/DC) me "Action Taken by Staff" ke neeche
         // 3-dots "Paid by Staff Date/Month" jaisa dropdown - All TD / Paid after TD / Unpaid (still pending).
         // Rule wahi (scTdIsPaid_): NGB cash list ya (pichhle mahine ke TD me) master ki Last Payment Date.
         function setProgressStaffTdStatus(value) {
@@ -7741,7 +7742,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
             const th = "border:1px solid #93c5fd; padding:4px; background:#dbeafe; color:#1e3a8a;";
             const td = "border:1px solid #bfdbfe; padding:4px; word-break:break-word;";
             const show = rows.slice(0, 25);
-            const body = show.map((r) => `<tr><td style="${td}">${escapeHtml(r.ivrsNo || "-")}</td><td style="${td} text-align:left;">${escapeHtml(r.consumerName || "-")}</td><td style="${td}">${escapeHtml(activeViewLevel === "DC" ? (r.hqName || "-") : (r.dcName || "-"))}</td><td style="${td}">${r.reportType === "TD" ? "TD" : "PAID"}</td><td style="${td}">${escapeHtml(formatRevenueAmount(amtOf(r)))}</td><td style="${td}">${escapeHtml(r.reportType === "TD" ? (r.tdDate || "-") : (r.paidDate || "-"))}</td></tr>`).join("");
+            const body = show.map((r) => `<tr><td style="${td}">${escapeHtml(r.ivrsNo || "-")}</td><td style="${td} text-align:left;">${escapeHtml(r.consumerName || "-")}</td><td style="${td}">${escapeHtml(activeViewLevel === "DC" ? (r.hqName || "-") : (r.dcName || "-"))}</td><td style="${td}">${r.reportType === "TD" ? "ACTION" : "PAID"}</td><td style="${td}">${escapeHtml(formatRevenueAmount(amtOf(r)))}</td><td style="${td}">${escapeHtml(r.reportType === "TD" ? (r.tdDate || "-") : (r.paidDate || "-"))}</td></tr>`).join("");
             const table = rows.length ? `<div style="overflow-x:auto;"><table style="width:100%; border-collapse:collapse; font-size:0.56rem; font-weight:850; color:#0f172a; text-align:center;"><thead><tr><th style="${th}">IVRS</th><th style="${th}">NAME</th><th style="${th}">${activeViewLevel === "DC" ? escapeHtml(revenueHqLabelUpper()) : "DC"}</th><th style="${th}">TYPE</th><th style="${th}">AMOUNT</th><th style="${th}">DATE</th></tr></thead><tbody>${body}</tbody></table></div>${rows.length > show.length ? `<div style="font-size:0.62rem; font-weight:900; color:#475569; text-align:center; margin-top:6px;">Showing first ${show.length} of ${rows.length}. Download for the full list.</div>` : ""}` : scEmptyState_("No consumer found for this selection.");
             return `<div class="summary-wrapper" style="padding:8px;">
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; text-align:center; margin-bottom:8px;">
@@ -7765,8 +7766,8 @@ const MASTER_SECURE_API_URL = "";        (function () {
             downloadRevenueRowsReport(fmt === "PDF" ? "PDF" : "EXCEL", rows, `${baseTitle} - ${typeLabel}`, `revenue-list-${isMonth ? "month" : "date"}-${String(bd.filterValue || "").replace(/[\\/:*?"<>|]+/g, "_")}${fileSuffix}.csv`, getRevenueReportMeta(`${baseTitle} - ${typeLabel}`, periodLabel, `Type: ${typeLabel}${progressStaffHq ? " | " + scProgressStaffHqLabel_() : ""}`));
         }
         function scProgressStaffTdLabel_() {
-            if (progressStaffTypeFilter !== "TD") return progressStaffTypeFilter === "PAID" ? "Paid by Staff" : "Paid + TD Both";
-            return progressStaffTdStatus === "PAID" ? "TD by Staff - Paid after TD" : (progressStaffTdStatus === "UNPAID" ? "TD by Staff - Unpaid (pending)" : "TD by Staff");
+            if (progressStaffTypeFilter !== "TD") return progressStaffTypeFilter === "PAID" ? "Paid by Staff" : "Paid + Action Taken Both";
+            return progressStaffTdStatus === "PAID" ? "Action Taken by Staff - Paid after Action" : (progressStaffTdStatus === "UNPAID" ? "Action Taken by Staff - Unpaid (pending)" : "Action Taken by Staff");
         }
         function scProgressStaffEntries_(mode, filterValue) {
             let entries = getRevenueCombinedFilteredEntries(mode, filterValue);
@@ -7813,7 +7814,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
             const gridCols = showPaid && showTd ? "1.15fr 0.75fr 0.95fr 0.75fr 0.95fr" : "1.4fr 0.9fr 1.1fr";
             const headerCells = [`<div>${colLabel}</div>`];
             if (showPaid) headerCells.push(`<div>PAID</div>`, `<div>PAID AMT (LAKH)</div>`);
-            if (showTd) headerCells.push(`<div>LINE TD</div>`, `<div>TD AMT (LAKH)</div>`);
+            if (showTd) headerCells.push(`<div>ACTION TAKEN</div>`, `<div>ACTION AMT (LAKH)</div>`);
             const hqField = activeViewLevel === "DC" ? "hqName" : "dcName";
             const hqAllText = activeViewLevel === "DC" ? `All ${revenueHqLabel()}` : "All Zones";
             let hqOptions = [];
@@ -7828,14 +7829,14 @@ const MASTER_SECURE_API_URL = "";        (function () {
             let html = `
                 ${hqSelectHtml}
                 <select onchange="setProgressStaffTypeFilter(this.value)" style="width:100%; max-width:360px; height:38px; margin:0 auto 8px; display:block; border:1.5px solid #0f766e; border-radius:12px; padding:0 12px; font-size:0.74rem; font-weight:900; color:#0f766e; background:#ffffff;">
-                    <option value="" ${progressStaffTypeFilter === "" ? "selected" : ""}>Paid + TD Both</option>
+                    <option value="" ${progressStaffTypeFilter === "" ? "selected" : ""}>Paid + Action Taken Both</option>
                     <option value="PAID" ${progressStaffTypeFilter === "PAID" ? "selected" : ""}>Paid by Staff</option>
-                    <option value="TD" ${progressStaffTypeFilter === "TD" ? "selected" : ""}>TD by Staff</option>
+                    <option value="TD" ${progressStaffTypeFilter === "TD" ? "selected" : ""}>Action Taken by Staff</option>
                 </select>
                 ${progressStaffTypeFilter === "TD" ? `<select onchange="setProgressStaffTdStatus(this.value)" style="width:100%; max-width:360px; height:38px; margin:0 auto 8px; display:block; border:1.5px solid #0f766e; border-radius:12px; padding:0 12px; font-size:0.74rem; font-weight:900; color:#0f766e; background:#ffffff;">
-                    <option value="" ${progressStaffTdStatus === "" ? "selected" : ""}>All TD (Paid + Unpaid)</option>
-                    <option value="PAID" ${progressStaffTdStatus === "PAID" ? "selected" : ""}>TD - Paid after TD</option>
-                    <option value="UNPAID" ${progressStaffTdStatus === "UNPAID" ? "selected" : ""}>TD - Unpaid (still pending)</option>
+                    <option value="" ${progressStaffTdStatus === "" ? "selected" : ""}>All Action Taken (Paid + Unpaid)</option>
+                    <option value="PAID" ${progressStaffTdStatus === "PAID" ? "selected" : ""}>Action Taken - Paid after Action</option>
+                    <option value="UNPAID" ${progressStaffTdStatus === "UNPAID" ? "selected" : ""}>Action Taken - Unpaid (still pending)</option>
                 </select>` : ""}
                 <div class="summary-wrapper"><div class="summary-table-header" style="grid-template-columns: ${gridCols};">${headerCells.join("")}</div>`;
 
@@ -7853,7 +7854,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
 
             const footerCards = [];
             if (showPaid) footerCards.push(`<div class="rounded-xl bg-emerald-50 border border-emerald-200 p-2">Paid: ${totals.paidCount}<br>${formatProgressReportDisplayAmount(totals.paidAmount)}</div>`);
-            if (showTd) footerCards.push(`<div class="rounded-xl bg-rose-50 border border-rose-200 p-2">Line TD: ${totals.tdCount}<br>${formatProgressReportDisplayAmount(totals.tdAmount)}</div>`);
+            if (showTd) footerCards.push(`<div class="rounded-xl bg-rose-50 border border-rose-200 p-2">Action Taken: ${totals.tdCount}<br>${formatProgressReportDisplayAmount(totals.tdAmount)}</div>`);
             const footerGridCols = showPaid && showTd ? "grid-cols-2" : "grid-cols-1";
 
             html += `</div><div class="summary-footer"><div class="font-black text-slate-800 text-center">GRAND TOTAL (${label})</div><div class="mt-2 grid ${footerGridCols} gap-2 text-center text-[11px] font-black">${footerCards.join("")}</div>
@@ -9870,7 +9871,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 };
                 const revenueHeaders = [revenueColLabel];
                 if (showPaid) revenueHeaders.push("NO OF CONSUMER PAID", "TOTAL PAID AMOUNT (LAKH)");
-                if (showTd) revenueHeaders.push("NO OF LINE TD", "TD AMOUNT (LAKH)");
+                if (showTd) revenueHeaders.push("NO OF ACTION TAKEN", "ACTION AMOUNT (LAKH)");
                 const revenueRowValues = (row) => {
                     const values = [row.name];
                     if (showPaid) values.push(row.paidCount, formatRevenueLakhValue(row.paidAmount));
@@ -11304,7 +11305,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     else if (p.master === "FAIL") red.push("Master sheet could not be opened");
                     if (p.master === "OK") {
                         const noActivity = revOk && mobDay && p.revCnt === 0 && p.td === 0 && p.mobile === 0;
-                        if (noActivity) orange.push("No staff entry today (Revenue/TD/Mobile 0)");
+                        if (noActivity) orange.push("No staff entry today (Revenue/Action/Mobile 0)");
                         const avg = divAvg[p.div] && divAvg[p.div].n ? divAvg[p.div].sum / divAvg[p.div].n : 0;
                         if (!isDcLevel && revOk && avg > 0 && p.revAmt < avg * 0.5 && !noActivity) orange.push("Today's staff revenue is below 50% of the Division average");
                     }
@@ -11441,7 +11442,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
             const TODAY = `Today (${r.date.slice(0, 5)})`, MONTH = `This Month (${r.monthLabel})`;
             const kpis = `
                 ${box("💰", "Revenue (Paid by Staff)", "Paid entries made by staff through the app", [TODAY, MONTH], [["Consumers", nm(r.revOk, t.revCnt), nm(r.revOk, t.revMCnt)], ["Amount", rs(r.revOk, t.revAmt), rs(r.revOk, t.revMAmt)]], "#15803d")}
-                ${box("✂️", "Line TD (by Staff)", "TD entries made by staff through the app · Amount = arrears of TD consumers", [TODAY, MONTH], [["Consumers", nm(r.revOk, t.td), nm(r.revOk, t.tdM)], ["Arrears Amount", rs(r.revOk, t.tdAmt), rs(r.revOk, t.tdMAmt)]], "#b91c1c")}
+                ${box("✂️", "Action Taken (by Staff)", "Action Taken entries made by staff through the app · Amount = arrears of Action Taken consumers", [TODAY, MONTH], [["Consumers", nm(r.revOk, t.td), nm(r.revOk, t.tdM)], ["Arrears Amount", rs(r.revOk, t.tdAmt), rs(r.revOk, t.tdMAmt)]], "#b91c1c")}
                 ${box("📱", "Mobile Updated (by Staff)", "Mobile numbers corrected by staff", [TODAY, MONTH], [["Consumers", nm(r.mobOk, t.mobile), nm(r.mobMOk, t.mobileM)]], "#0284c7")}
                 ${box("✅", "Paid as per Cash List", `${r.collOk ? "Every payment in the cash list (1st to today)" : "Uploaded cash list"} · ${escapeHtml(r.monthLabel)}${t.lastPay ? " · till " + escapeHtml(t.lastPay) : ""}${scInstNote_(t.instCnt, t.instAmt)}`, [MONTH], [["Count", `${nm(r.paidOk, t.paidCnt)}`], ["Amount", `${rs(r.paidOk, t.paidAmt)}`]], "#db2777",
                     `<div style="margin-top:4px; padding:5px 7px; background:#f0fdf4; border-radius:8px; font-size:0.58rem; font-weight:800; color:#166534;">(Of this, manual entry by staff: ${nm(r.revOk, t.revMCnt)} consumers · ${rs(r.revOk, t.revMAmt)})</div>`)}
@@ -11450,13 +11451,13 @@ const MASTER_SECURE_API_URL = "";        (function () {
 
             const dCells = (x, st) => [scBriefInr_(x.revCnt), scBriefLakh_(x.revAmt), scBriefInr_(x.revMCnt), scBriefLakh_(x.revMAmt), `${x.td} / ${x.tdM}`, x.noMob ? "-" : `${x.mobile} / ${x.mobileM}`, x.noPaid ? "-" : scBriefInr_(x.paidCnt), x.noPaid ? "-" : scBriefLakh_(x.paidAmt)].concat(r.pump ? (x.pumpPaidCnt === undefined ? ["-", "-"] : [`${scBriefInr_(x.pumpPaidCnt)} | ${scBriefLakh_(x.pumpPaidAmt)}`, `${scBriefInr_(x.pumpPendCnt)} | ${scBriefLakh_(x.pumpPendAmt)}`]) : []).map((v, i) => { const groupStyle = i < 4 ? " background:#ecfdf5; color:#166534;" : i === 4 ? " background:#fef2f2; color:#b91c1c;" : i === 5 ? " background:#f0f9ff; color:#0369a1;" : i < 8 ? " background:#fdf2f8; color:#be185d;" : " background:#f5f3ff; color:#6d28d9;"; return `<td style="${td}${groupStyle}${st || ""}">${v}</td>`; }).join("");
             const divTable = r.divRows.length ? secTitle("Division Summary", "#0f766e") + tableWrap(`
-                <tr><td style="${th} text-align:left;" rowspan="2">Division</td><td style="${th}" colspan="2">Staff Revenue Today</td><td style="${th}" colspan="2">Staff Revenue Month</td><td style="${th}" rowspan="2">TD<br>Today / Month</td><td style="${th}" rowspan="2">Mobile<br>Today / Month</td><td style="${th}" colspan="2">Cash List Paid (Month)</td>${r.pump ? `<td style="${th} background:#7c3aed;" colspan="2">Arrears Pump (Month)</td>` : ""}</tr>
+                <tr><td style="${th} text-align:left;" rowspan="2">Division</td><td style="${th}" colspan="2">Staff Revenue Today</td><td style="${th}" colspan="2">Staff Revenue Month</td><td style="${th}" rowspan="2">Action<br>Today / Month</td><td style="${th}" rowspan="2">Mobile<br>Today / Month</td><td style="${th}" colspan="2">Cash List Paid (Month)</td>${r.pump ? `<td style="${th} background:#7c3aed;" colspan="2">Arrears Pump (Month)</td>` : ""}</tr>
                 <tr><td style="${th}">Count</td><td style="${th}">AMT (LAKH)</td><td style="${th}">Count</td><td style="${th}">AMT (LAKH)</td><td style="${th}">Count</td><td style="${th}">AMT (LAKH)</td>${r.pump ? `<td style="${th} background:#7c3aed;">Paid<br>Count | AMT (L)</td><td style="${th} background:#7c3aed;">Pending<br>Count | AMT (L)</td>` : ""}</tr>
                 ${r.divRows.map((d) => `<tr><td style="${td} text-align:left;">${escapeHtml(d.name)}</td>${dCells(d.t)}</tr>`).join("")}
                 <tr style="background:#eff6ff;"><td style="${td} text-align:left; color:#1e3a8a;">TOTAL</td>${dCells(t, " color:#1e3a8a;")}</tr>`) : "";
 
             const subTable = (r.subRows && r.subRows.length) ? secTitle(r.subTitle, "#0369a1") + tableWrap(`
-                <tr><td style="${th} text-align:left;" rowspan="2">${r.subHead}</td><td style="${th}" colspan="2">Staff Revenue Today</td><td style="${th}" colspan="2">Staff Revenue Month</td><td style="${th}" rowspan="2">TD<br>Today / Month</td><td style="${th}" rowspan="2">Mobile<br>Today / Month</td><td style="${th}" colspan="2">Cash List Paid (Month)</td>${r.pump ? `<td style="${th} background:#7c3aed;" colspan="2">Arrears Pump (Month)</td>` : ""}</tr>
+                <tr><td style="${th} text-align:left;" rowspan="2">${r.subHead}</td><td style="${th}" colspan="2">Staff Revenue Today</td><td style="${th}" colspan="2">Staff Revenue Month</td><td style="${th}" rowspan="2">Action<br>Today / Month</td><td style="${th}" rowspan="2">Mobile<br>Today / Month</td><td style="${th}" colspan="2">Cash List Paid (Month)</td>${r.pump ? `<td style="${th} background:#7c3aed;" colspan="2">Arrears Pump (Month)</td>` : ""}</tr>
                 <tr><td style="${th}">Count</td><td style="${th}">AMT (LAKH)</td><td style="${th}">Count</td><td style="${th}">AMT (LAKH)</td><td style="${th}">Count</td><td style="${th}">AMT (LAKH)</td>${r.pump ? `<td style="${th} background:#7c3aed;">Paid<br>Count | AMT (L)</td><td style="${th} background:#7c3aed;">Pending<br>Count | AMT (L)</td>` : ""}</tr>
                 ${r.subRows.map((d) => `<tr><td style="${td} text-align:left;">${escapeHtml(d.name)}</td>${dCells(d.t)}</tr>`).join("")}
                 ${r.level === "DC" ? "" : `<tr style="background:#eff6ff;"><td style="${td} text-align:left; color:#1e3a8a;">TOTAL</td>${dCells(t, " color:#1e3a8a;")}</tr>`}`)
@@ -11471,7 +11472,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
 
             const lagTitle = r.level === "DC" ? `${r.scope} - Status` : `Lagging Zones${r.laggingTotal > r.lagging.length ? ` (top ${r.lagging.length} of ${r.laggingTotal})` : r.lagging.length ? ` (${r.lagging.length})` : ""}`;
             const lagSec = secTitle(lagTitle, "#b91c1c") + (r.lagging.length ? tableWrap(`
-                <tr><td style="${th} text-align:left;">DC</td><td style="${th}">Rev Today (₹ L)</td><td style="${th}">TD</td><td style="${th}">Mob</td><td style="${th}">Status</td></tr>
+                <tr><td style="${th} text-align:left;">Zone</td><td style="${th}">Rev Today (₹ L)</td><td style="${th}">Action</td><td style="${th}">Mob</td><td style="${th}">Status</td></tr>
                 ${r.lagging.map((p) => {
                     const isRed = p.red.length > 0;
                     const reasons = [...p.red, ...p.orange].map((x) => `• ${escapeHtml(x)}`).join("<br>");
@@ -11486,7 +11487,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 ${list.map((p, i) => `<tr><td style="${td} text-align:left;">${i + 1}</td><td style="${td} text-align:left;">${escapeHtml(p.dc)}</td><td style="${td}">${valFn(p)}</td></tr>`).join("")}`)}</div>` : "";
             const topSec = (r.top && (r.top.rev.length || r.top.td.length || r.top.mob.length)) ? secTitle("Top 5 Zones (Today)", "#15803d")
                 + topCard("Staff Revenue", r.top.rev, (p) => `₹ ${scBriefLakh_(p.revAmt)} L (${p.revCnt})`, "Amount (Count)")
-                + topCard("Line TD", r.top.td, (p) => p.td, "TD Count")
+                + topCard("Action Taken", r.top.td, (p) => p.td, "Action Count")
                 + topCard("Mobile Updated", r.top.mob, (p) => p.mobile, "Mobile Count") : "";
 
             cont.innerHTML = `
@@ -11519,7 +11520,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
 
         function scDownloadBasicEnglish_(value) {
             let text = String(value ?? "");
-            const map = [["Cash list never uploaded", "Cash list never uploaded"], ["Cash list last upload ", "Cash list last uploaded "], ["Master data khaali", "Master data is empty"], ["Master sheet could not be opened", "Master sheet could not be opened"], ["No staff entry today (Revenue/TD/Mobile 0)", "No staff entry today (Revenue/TD/Mobile 0)"], ["Today's staff revenue is below 50% of the Division average", "Today's staff revenue is below 50% of the division average"], ["Cash list never uploaded", "Cash list was never uploaded"], ["Zone is not in active Freeze", "Zone is not in the active Freeze"], ["Upload Cash List from Zone/Division", "Upload the Cash List from Zone/Division"], ["Upload a new Cash List", "Upload a new Cash List"], ["Add in Freeze Admin > Zone Freeze", "Add it in Freeze Admin > Zone Freeze"], ["Information - no correction needed", "Information only - no correction needed"]];
+            const map = [["Cash list never uploaded", "Cash list never uploaded"], ["Cash list last upload ", "Cash list last uploaded "], ["Master data khaali", "Master data is empty"], ["Master sheet could not be opened", "Master sheet could not be opened"], ["No staff entry today (Revenue/Action/Mobile 0)", "No staff entry today (Revenue/Action/Mobile 0)"], ["Today's staff revenue is below 50% of the Division average", "Today's staff revenue is below 50% of the division average"], ["Cash list never uploaded", "Cash list was never uploaded"], ["Zone is not in active Freeze", "Zone is not in the active Freeze"], ["Upload Cash List from Zone/Division", "Upload the Cash List from Zone/Division"], ["Upload a new Cash List", "Upload a new Cash List"], ["Add in Freeze Admin > Zone Freeze", "Add it in Freeze Admin > Zone Freeze"], ["Information - no correction needed", "Information only - no correction needed"]];
             map.forEach(([from, to]) => { text = text.split(from).join(to); });
             return scPdfSafe_(text);
         }
@@ -11544,7 +11545,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 const TD_ = `TODAY ${r.date.slice(0, 5)}`, MO_ = "THIS MONTH";
                 const boxes = [
                     { label: "REVENUE (PAID BY STAFF)", src: "Staff app paid entries", cols: [TD_, MO_], rows: [["Consumers", NM(r.revOk, t.revCnt), NM(r.revOk, t.revMCnt)], ["Amount", RS(r.revOk, t.revAmt), RS(r.revOk, t.revMAmt)]], c: [21, 128, 61] },
-                    { label: "LINE TD (BY STAFF)", src: "Amount = arrears of TD consumers", cols: [TD_, MO_], rows: [["Consumers", NM(r.revOk, t.td), NM(r.revOk, t.tdM)], ["Arrears", RS(r.revOk, t.tdAmt), RS(r.revOk, t.tdMAmt)]], c: [185, 28, 28] },
+                    { label: "ACTION TAKEN (BY STAFF)", src: "Amount = arrears of Action Taken consumers", cols: [TD_, MO_], rows: [["Consumers", NM(r.revOk, t.td), NM(r.revOk, t.tdM)], ["Arrears", RS(r.revOk, t.tdAmt), RS(r.revOk, t.tdMAmt)]], c: [185, 28, 28] },
                     { label: "MOBILE UPDATED (BY STAFF)", src: "Corrected mobile numbers", cols: [TD_, MO_], rows: [["Consumers", NM(r.mobOk, t.mobile), NM(r.mobMOk, t.mobileM)]], c: [2, 132, 199] },
                     { label: "PAID AS PER CASH LIST", src: `${r.collOk ? "Cash list payments (1st to today)" : "Uploaded cash list"}${t.lastPay ? " till " + t.lastPay : ""}`, cols: [MO_], rows: [["Count", NM(r.paidOk, t.paidCnt)], ["Amount", RS(r.paidOk, t.paidAmt)]], note2: (Number(t.instCnt) > 0 ? `Incl. instant bill: ${Number(t.instCnt).toLocaleString("en-IN")} | Rs ${(Number(t.instAmt) / 100000).toFixed(2)} L` : ""), note: `(Staff entry: ${NM(r.revOk, t.revMCnt)} | ${RS(r.revOk, t.revMAmt)})`, c: [219, 39, 119] },
                     { label: "ARREARS PUMP CONSUMERS", src: "LV5 pump arrears - this month's payments", cols: [MO_], rows: [["Total", NM(!!r.pump, r.pump && r.pump.total)], ["Paid", `${NM(!!r.pump, r.pump && r.pump.monthPaidCnt)} | ${RS(!!r.pump, r.pump && r.pump.paidAmt)}`]], note: `Of which part paid: ${NM(!!r.pump, r.pump && r.pump.partCnt)}`, note2: `Pending: ${NM(!!r.pump, r.pump && r.pump.pendCnt)} | ${RS(!!r.pump, r.pump && r.pump.pendAmt)}`, c: [124, 58, 237] }
@@ -11601,7 +11602,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     const pj = (ok, c, a) => (ok ? `${scBriefInr_(c)} | ${scBriefLakh_(a)}` : NA);
                     const row = (n, x) => [n, `${NM(r.revOk, x.revCnt)} | ${RS(r.revOk, x.revAmt)}`, `${NM(r.revOk, x.revMCnt)} | ${RS(r.revOk, x.revMAmt)}`, `${x.td} / ${x.tdM}`, `${x.mobile} / ${x.mobileM}`, `${NM(r.paidOk, x.paidCnt)} | ${RS(r.paidOk, x.paidAmt)}`, `${scBriefInr_(x.omMCnt)} | Rs ${scBriefLakh_(x.omMAmt)}`, `${scBriefInr_(x.omPendCnt)} | Rs ${scBriefLakh_(x.omPendAmt)}`, pj(!!r.pump, x.pumpPaidCnt, x.pumpPaidAmt), pj(!!r.pump, x.pumpPendCnt, x.pumpPendAmt)];
                     doc.autoTable({ ...common, startY: y,
-                        head: [["DIVISION", "STAFF REV. TODAY\nCOUNT | AMT (L)", "STAFF REV. MONTH\nCOUNT | AMT (L)", "LINE TD\nTODAY / MONTH", "MOBILE\nTODAY / MONTH", "CASH LIST PAID (MONTH)\nCOUNT | AMT (L)", "O&M PAID\nMONTH", "O&M\nPENDING", "PUMP ARREARS PAID\nMONTH", "PUMP ARREARS\nPENDING"]],
+                        head: [["DIVISION", "STAFF REV. TODAY\nCOUNT | AMT (L)", "STAFF REV. MONTH\nCOUNT | AMT (L)", "ACTION TAKEN\nTODAY / MONTH", "MOBILE\nTODAY / MONTH", "CASH LIST PAID (MONTH)\nCOUNT | AMT (L)", "O&M PAID\nMONTH", "O&M\nPENDING", "PUMP ARREARS PAID\nMONTH", "PUMP ARREARS\nPENDING"]],
                         body: [...r.divRows.map((d) => row(d.name, d.t)), row("CIRCLE TOTAL", t)], columnStyles: { 0: { halign: "left", fontStyle: "bold" } },
                         styles: { ...common.styles, fontSize: 6.6, cellPadding: 1.2 },
                         didParseCell: (d) => {
@@ -11626,7 +11627,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     const pj2 = (c, a) => `${scBriefInr_(c)} | ${scBriefLakh_(a)}`;
                     const srow = (n, x) => [n, `${NM(r.revOk, x.revCnt)} | ${RS(r.revOk, x.revAmt)}`, `${NM(r.revOk, x.revMCnt)} | ${RS(r.revOk, x.revMAmt)}`, `${x.td} / ${x.tdM}`, x.noMob ? "-" : `${x.mobile} / ${x.mobileM}`, x.noPaid ? "-" : `${NM(r.paidOk, x.paidCnt)} | ${RS(r.paidOk, x.paidAmt)}`].concat(showPump_ ? [pj2(x.pumpPaidCnt || 0, x.pumpPaidAmt || 0), pj2(x.pumpPendCnt || 0, x.pumpPendAmt || 0)] : []);
                     doc.autoTable({ ...common, startY: y, styles: { ...common.styles, fontSize: 6.4, cellPadding: 0.8 },
-                        head: [[r.subHead, "STAFF REV. TODAY\nCOUNT | AMT (L)", "STAFF REV. MONTH\nCOUNT | AMT (L)", "LINE TD\nTODAY / MONTH", "MOBILE\nTODAY / MONTH", "CASH LIST PAID (MONTH)\nCOUNT | AMT (L)"].concat(showPump_ ? ["PUMP ARREARS PAID\nMONTH", "PUMP ARREARS\nPENDING"] : [])],
+                        head: [[r.subHead, "STAFF REV. TODAY\nCOUNT | AMT (L)", "STAFF REV. MONTH\nCOUNT | AMT (L)", "ACTION TAKEN\nTODAY / MONTH", "MOBILE\nTODAY / MONTH", "CASH LIST PAID (MONTH)\nCOUNT | AMT (L)"].concat(showPump_ ? ["PUMP ARREARS PAID\nMONTH", "PUMP ARREARS\nPENDING"] : [])],
                         body: [...r.subRows.map((d) => srow(d.name, d.t)), ...(r.level === "DC" ? [] : [srow(r.level === "DIVISION" ? "DIVISION TOTAL" : "CIRCLE TOTAL", t)])],
                         columnStyles: { 0: { halign: "left", fontStyle: "bold" } },
                         didParseCell: (d) => {
@@ -12893,7 +12894,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 setGpsCameraStatus(
                     meta.locationUnavailable ? "Location Not Found - Photo Allowed" : "Location Found",
                     meta.locationUnavailable
-                        ? "TD photo will be attached without location. Please capture the photo."
+                        ? "Photo will be attached without location. Please capture the photo."
                         : `Lat-Long: ${meta.latitude}, ${meta.longitude}. Now capture the photo.`,
                     "ready"
                 );
@@ -13021,13 +13022,9 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 };
                 gpsCameraPhotoDataUrl = await drawGpsCameraOverlay(rawDataUrl, finalMeta);
                 gpsCameraPhotoFileName = `gps-camera-${dateText}-${timeText.replace(":", "-")}.jpg`;
-                if (gpsCameraTarget === "revenueTd") {
-                    revenueTdPhotoDataUrl = gpsCameraPhotoDataUrl;
-                    revenueTdPhotoName = gpsCameraPhotoFileName;
-                    updateRevenueTdPhotoStatus(true);
-                }
+                sagarGpsLastMeta_ = finalMeta;
                 updateGpsCameraPreview(finalMeta);
-                showToast(gpsCameraTarget === "revenueTd" ? "TD photo is ready, please save" : "Photo is ready, please save", true);
+                showToast("Photo is ready, please save", true);
             } catch (_) {
                 showToast("Photo could not be processed", false);
             } finally {
@@ -13097,14 +13094,21 @@ const MASTER_SECURE_API_URL = "";        (function () {
         async function downloadGpsCameraPhoto() {
             if (!gpsCameraPhotoDataUrl) return showToast("Photo is not ready", false);
             if (gpsCameraTarget === "revenueTd") {
-                revenueTdPhotoDataUrl = gpsCameraPhotoDataUrl;
-                revenueTdPhotoName = gpsCameraPhotoFileName || "line-td-photo.jpg";
+                const m_ = sagarGpsLastMeta_ || gpsCameraGeoData;
+                if (!m_ || m_.locationUnavailable || isNaN(parseFloat(m_.latitude)) || isNaN(parseFloat(m_.longitude))) {
+                    return showToast("GPS location is not available. Turn on location and take the photo again.", false);
+                }
+                if (revenueTdPhotos.length >= 3) return showToast("Maximum 3 photos allowed", false);
+                revenueTdPhotos.push({ dataUrl: gpsCameraPhotoDataUrl, name: gpsCameraPhotoFileName || ("action-photo-" + Date.now() + ".jpg") });
+                revenueTdGeo = { latitude: m_.latitude, longitude: m_.longitude, locationText: m_.locationText || "" };
+                revenueTdPhotoDataUrl = revenueTdPhotos[0].dataUrl;
+                revenueTdPhotoName = revenueTdPhotos[0].name;
                 updateRevenueTdPhotoStatus(true);
                 const modal = document.getElementById("gps-camera-modal");
                 if (modal) modal.style.display = "none";
                 const remarkInput = document.getElementById("revenue-td-remark");
-                if (remarkInput) remarkInput.focus();
-                showToast("TD photo saved in the form, enter remark and submit", true);
+                if (remarkInput && revenueTdPhotos.length >= 3) remarkInput.focus();
+                showToast("Photo " + revenueTdPhotos.length + "/3 saved. " + (revenueTdPhotos.length < 3 ? "Add more photos or " : "") + "enter remark and submit", true);
                 return;
             }
             const fileName = gpsCameraPhotoFileName || "gps-camera-photo.jpg";
@@ -20361,6 +20365,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
             const lastPayAmtIndex = findIndex(["LASTPAYMENTAMOUNT"], -1); // UPDATE 176
             const connectionIndex = findIndex(["CONNECTIONDATE", "DATEOFCONNECTION"], -1); // NP5Y 2026-10-20
             const meteringIndex = findIndex(["METERINGSTATUS", "METERING"], -1); // PUMP 2026-10-21
+            const statusIndex = findIndex(["CONSUMERSTATUS"], -1); // SAGAR: consumer status
 
             return lines.slice(headerLineIndex + 1).map((line) => {
                 const cols = splitCsvLine(line);
@@ -20380,6 +20385,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     lastPaymentAmount: lastPayAmtIndex >= 0 ? scParseLpAmount_(cols[lastPayAmtIndex]) : 0,
                     connectionDate: connectionIndex >= 0 ? parseConsumerConnectionDate(cols[connectionIndex]) : "",
                     meteringStatus: meteringIndex >= 0 ? String(cols[meteringIndex] || "").trim() : "",
+                    consumerStatus: statusIndex >= 0 ? String(cols[statusIndex] || "").trim().toUpperCase() : "",
                     hasPaymentDateData: lastPaymentIndex >= 0,
                     neverPaid: lastPaymentIndex >= 0 ? !lastPaymentDate : false
                 };
@@ -20447,6 +20453,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 lastPaymentAmount: scParseLpAmount_(getConsumerField(row, ["LAST PAYMENT AMOUNT"])),
                 connectionDate: parseConsumerConnectionDate(getConsumerField(row, ["CONNECTION DATE", "DATE OF CONNECTION"])),
                 meteringStatus: String(getConsumerField(row, ["METERING STATUS", "METERING"]) || "").trim(),
+                consumerStatus: String(getConsumerField(row, ["CONSUMER STATUS"]) || "").trim().toUpperCase(),
                 hasPaymentDateData: hasPaymentDateData,
                 neverPaid: hasPaymentDateData ? !lastPaymentDate : false
             };
@@ -20671,6 +20678,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
             const lastPayAmtIndex = findIndex(["LASTPAYMENTAMOUNT"], -1); // UPDATE 176
             const connectionIndex = findIndex(["CONNECTIONDATE", "DATEOFCONNECTION"], -1); // NP5Y 2026-10-20
             const meteringIndex = findIndex(["METERINGSTATUS", "METERING"], -1); // PUMP 2026-10-21
+            const statusIndex = findIndex(["CONSUMERSTATUS"], -1); // SAGAR: consumer status
             const cellValue = (cells, index) => {
                 const cell = cells[index] || {};
                 return String(cell.f || cell.v || "").trim();
@@ -20694,6 +20702,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     lastPaymentAmount: lastPayAmtIndex >= 0 ? scParseLpAmount_(cellValue(cells, lastPayAmtIndex)) : 0,
                     connectionDate: connectionIndex >= 0 ? parseConsumerConnectionDate(cellValue(cells, connectionIndex)) : "",
                     meteringStatus: meteringIndex >= 0 ? cellValue(cells, meteringIndex) : "",
+                    consumerStatus: statusIndex >= 0 ? cellValue(cells, statusIndex).toUpperCase() : "",
                     hasPaymentDateData: lastPaymentIndex >= 0,
                     neverPaid: lastPaymentIndex >= 0 ? !lastPaymentDate : false
                 };
@@ -20772,7 +20781,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
             const tdEntry = getRevenueTdEntryLocal(record.ivrsNo || searchedIvrs);
             const tdStatusHtml = tdEntry ? `
                 <div class="revenue-td-blink" style="margin-top:7px; background:#fef2f2; border:1.5px solid #ef4444; border-radius:12px; padding:7px; text-align:center;">
-                    <div style="font-size:0.76rem; font-weight:950; color:#991b1b;">Line TD Done - ${escapeHtml(tdEntry.tdDate || "-")} ${escapeHtml(formatRevenuePaidTime(tdEntry.tdTime))}</div>
+                    <div style="font-size:0.76rem; font-weight:950; color:#991b1b;">Action Taken - ${escapeHtml(tdEntry.tdDate || "-")} ${escapeHtml(formatRevenuePaidTime(tdEntry.tdTime))}</div>
                     ${tdEntry.remark ? `<div style="font-size:0.62rem; font-weight:850; color:#7f1d1d; margin-top:2px;">Remark: ${escapeHtml(tdEntry.remark)}</div>` : ""}
                 </div>
             ` : "";
@@ -20794,6 +20803,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                         ${renderRevenueMiniBox(revenueHqLabel(), record.hqName)}
                         ${renderRevenueMiniBox("Category", record.tariffCategory)}
                         ${renderRevenueMiniBox("Mobile No", normalizeMobileDisplayValue(record.mobileNo))}
+                        ${renderRevenueConsumerStatusBox(record.consumerStatus)}
                     </div>
                     ${renderRevenueMobileActionRow(record.mobileNo)}
 
@@ -20813,6 +20823,20 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 </div>
             `;
             resultBox.style.display = "block";
+        }
+
+        function renderRevenueConsumerStatusBox(value) {
+            const v = String(value || "").trim().toUpperCase();
+            const active = v === "ACTIVE", inactive = v === "INACTIVE";
+            const bg = active ? "#dcfce7" : (inactive ? "#fee2e2" : "#f8fafc");
+            const bd = active ? "#22c55e" : (inactive ? "#ef4444" : "#dbeafe");
+            const fg = active ? "#166534" : (inactive ? "#991b1b" : "#1e293b");
+            return `
+                <div style="grid-column:1 / -1; background:${bg}; border:1.5px solid ${bd}; border-radius:11px; padding:6px; min-height:40px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                    <div style="font-size:0.56rem; font-weight:950; color:#2563eb; text-transform:uppercase;">Consumer Status</div>
+                    <div style="font-size:0.78rem; font-weight:950; color:${fg}; letter-spacing:0.04em;">${escapeHtml(v || "-")}</div>
+                </div>
+            `;
         }
 
         function renderRevenueMiniBox(label, value) {
@@ -21364,7 +21388,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 if (scRevTdDoneThisMonth_(activeDC, currentRevenueRecord.ivrsNo) || scRevTdPendingFor_(activeDC, currentRevenueRecord.ivrsNo)) {
                     if (tdCheck) tdCheck.checked = false;
                     hideRevenueTdBox();
-                    return showToast("Line TD has already been submitted on this IVRS this month", false);
+                    return showToast("Action Taken has already been submitted on this IVRS this month", false);
                 }
                 const alreadyPaid = getRevenuePaidEntries(currentRevenueRecord.ivrsNo).length > 0
                     || !!scFilterUploadedEntryByMaster_(getRevenueUploadedPaidEntryLocal(currentRevenueRecord.ivrsNo), currentRevenueRecord.ivrsNo, activeDC); // PAID DATE RULE
@@ -21396,6 +21420,8 @@ const MASTER_SECURE_API_URL = "";        (function () {
             const remarkInput = document.getElementById("revenue-td-remark");
             revenueTdPhotoDataUrl = "";
             revenueTdPhotoName = "";
+            revenueTdPhotos = [];
+            revenueTdGeo = null;
             if (remarkInput) remarkInput.value = "";
             updateRevenueTdPhotoStatus(false);
         }
@@ -21403,12 +21429,22 @@ const MASTER_SECURE_API_URL = "";        (function () {
         function updateRevenueTdPhotoStatus(captured = false) {
             const status = document.getElementById("revenue-td-photo-status");
             if (!status) return;
-            status.innerText = captured ? "Photo captured" : "Photo pending";
-            status.style.color = captured ? "#15803d" : "#9a3412";
+            const n_ = revenueTdPhotos.length;
+            status.innerText = n_ ? ("Photos: " + n_ + "/3 | GPS captured") : "Photos: 0/3 (at least 1 photo with GPS is required)";
+            status.style.color = n_ ? "#15803d" : "#9a3412";
         }
 
         function openRevenueTdCamera() {
+            if (revenueTdPhotos.length >= 3) return showToast("Maximum 3 photos allowed", false);
             openGpsCameraFlow("revenueTd");
+        }
+
+        function clearRevenueTdPhotos() {
+            revenueTdPhotos = [];
+            revenueTdGeo = null;
+            revenueTdPhotoDataUrl = "";
+            revenueTdPhotoName = "";
+            updateRevenueTdPhotoStatus(false);
         }
 
         function getRevenueTdStorageKey() {
@@ -21743,7 +21779,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
 
             const failed = [];
             let successCount = 0;
-            const tdFirstOutcome_ = {}; // ONE LINE TD PER IVRS: same DC+IVRS ki sirf pehli TD bheji jaati hai
+            const tdFirstOutcome_ = {}; // ONE ACTION TAKEN PER IVRS: same DC+IVRS ki sirf pehli TD bheji jaati hai
             for (const item of queue) {
                 if (item && item.type === "TD") {
                     const tdKey_ = normalizeLookupValue(item.entry?.dcName || "") + "|" + normalizeRevenueIvrs(item.entry?.ivrsNo || "") + "|" + scRevTdItemMonthKey_(item.entry, item.createdAt);
@@ -22301,13 +22337,13 @@ const MASTER_SECURE_API_URL = "";        (function () {
             const submitBtn = document.getElementById("revenue-td-submit-btn");
             const remarkInput = document.getElementById("revenue-td-remark");
             if (!currentRevenueRecord) return showToast("Please search IVRS first", false);
-            if (!revenueTdPhotoDataUrl) return showToast("Please capture the TD photo first", false);
+            if (!revenueTdPhotos.length) return showToast("Please capture at least 1 photo with GPS first", false);
             if (scRevTdDoneThisMonth_(activeDC, currentRevenueRecord.ivrsNo) || scRevTdPendingFor_(activeDC, currentRevenueRecord.ivrsNo)) {
                 hideRevenueTdBox();
                 resetRevenueTdForm();
-                return showToast("Line TD has already been submitted on this IVRS this month", false);
+                return showToast("Action Taken has already been submitted on this IVRS this month", false);
             }
-            if (!(await showCustomConfirmBox("Please Confirm", "Do you want to submit Line TD?"))) return;
+            if (!(await showCustomConfirmBox("Please Confirm", "Do you want to submit Action Taken?"))) return;
 
             const tdEntry = {
                 dcName: activeDC || "",
@@ -22325,7 +22361,10 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 // (DD/MM/YYYY) me dikhni chahiye, backend sync se pehle bhi.
                 tdDate: getCurrentDateDDMMYYYY().replace(/-/g, "/"),
                 tdTime: getCurrentTimeHHMM(),
-                photoName: revenueTdPhotoName || "td-photo.jpg",
+                photoName: (revenueTdPhotos[0] && revenueTdPhotos[0].name) || revenueTdPhotoName || "action-photo.jpg",
+                photoCount: revenueTdPhotos.length,
+                gpsLat: revenueTdGeo ? revenueTdGeo.latitude : "",
+                gpsLng: revenueTdGeo ? revenueTdGeo.longitude : "",
                 photoCaptured: true,
                 remark: String(remarkInput?.value || "").trim()
             };
@@ -22351,9 +22390,16 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 payload.append("arrears", tdEntry.arrears || "");
                 payload.append("net_bill", tdEntry.netBill || "");
                 payload.append("remark", tdEntry.remark || "");
-                payload.append("photo_base64", (await scShrinkDataUrl_(revenueTdPhotoDataUrl || "")) || ""); // sujhav H: chhoti copy
-                payload.append("photo_name", tdEntry.photoName || "line-td-photo.jpg");
+                for (let i_ = 0; i_ < revenueTdPhotos.length; i_++) {
+                    const sfx_ = i_ === 0 ? "" : String(i_ + 1);
+                    const small_ = (await scShrinkDataUrl_(revenueTdPhotos[i_].dataUrl || "", revenueTdPhotos.length > 1 ? 1280 : 1600, revenueTdPhotos.length > 1 ? 0.75 : 0.8)) || "";
+                    payload.append("photo" + sfx_ + "_base64", small_);
+                    payload.append("photo" + sfx_ + "_name", revenueTdPhotos[i_].name || ("action-photo-" + (i_ + 1) + ".jpg"));
+                }
                 payload.append("photo_mime_type", "image/jpeg");
+                payload.append("gps_lat", String(tdEntry.gpsLat || ""));
+                payload.append("gps_lng", String(tdEntry.gpsLng || ""));
+                payload.append("gps_address", String((revenueTdGeo && revenueTdGeo.locationText) || ""));
                 payloadBody = payload.toString();
 
                 tdEntry.tdTime = formatRevenuePaidTime(tdEntry.tdTime);
@@ -22364,14 +22410,14 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 const queuedItem = saveRevenueOfflineItem("TD", tdEntry, payloadBody);
                 syncRevenueQueueItemInBackground(queuedItem);
                 setActionButtonState(submitBtn, "done", "Submit");
-                showToast("Line TD Successfully Submitted", true);
+                showToast("Action Taken Successfully Submitted", true);
             } catch (error) {
                 setActionButtonState(submitBtn, "failed", "Submit");
                 if (!requestReachedServer && payloadBody) {
                     saveRevenueOfflineItem("TD", tdEntry, payloadBody);
-                    showToast("Network is slow. Line TD saved locally, please retry.", false);
+                    showToast("Network is slow. Action Taken saved locally, please retry.", false);
                 } else {
-                    showToast(error?.message || "Line TD submit failed", false);
+                    showToast(error?.message || "Action Taken submit failed", false);
                 }
             } finally {
                 setTimeout(() => setActionButtonState(submitBtn, "idle", "Submit"), 900);
@@ -23779,7 +23825,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
 
         function getRevenuePendingTdText_(tdInfo) {
             if (!tdInfo) return "";
-            return `TD: ${String(tdInfo.date || "-").replace(/\//g, "-")}${tdInfo.time ? " " + tdInfo.time : ""}`;
+            return `ACTION: ${String(tdInfo.date || "-").replace(/\//g, "-")}${tdInfo.time ? " " + tdInfo.time : ""}`;
         }
 
         function applyRevenuePendingTdFilter_(rows) {
@@ -23900,7 +23946,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
             // poora hai lekin fir bhi Pending zyada hai to IVRS format/matching me
             // dikkat hai.
             const diagLine = `<div style="font-size:0.66rem; color:#64748b; margin-top:4px;">Diagnostic - Canonical Master: ${revenuePendingDiag.masterRows} | Cash List Paid (current month): ${revenuePendingDiag.uploadedFetched} | Paid-by-Staff: not used</div>`;
-            statusBox.innerHTML = `${incompleteWarning}Pending Consumer: <strong>${rows.length}</strong>${rows.some((r) => r._part) ? ` (incl. ${rows.filter((r) => r._part).length} part-paid, balance amount pending)` : ""} | HQ: ${escapeHtml(hqValue || "ALL")} | Village: ${escapeHtml(villageValue || "ALL")} | Category: ${escapeHtml(categoryValue || "ALL")} | Net Bill Slab: ${escapeHtml(slabValue || "ALL")} | Type: ${escapeHtml(govtLabel)} | TD Filter: ${escapeHtml(tdLabel_)} | IVRS: ${escapeHtml(ivrsSearch || "ALL")}<div style="font-size:0.72rem; font-weight:950; color:#dc2626; margin-top:4px;">Line TD done (in this list): ${tdDoneCount_} | Pending (No Action): ${rows.length - tdDoneCount_}</div>${diagLine}`;
+            statusBox.innerHTML = `${incompleteWarning}Pending Consumer: <strong>${rows.length}</strong>${rows.some((r) => r._part) ? ` (incl. ${rows.filter((r) => r._part).length} part-paid, balance amount pending)` : ""} | HQ: ${escapeHtml(hqValue || "ALL")} | Village: ${escapeHtml(villageValue || "ALL")} | Category: ${escapeHtml(categoryValue || "ALL")} | Net Bill Slab: ${escapeHtml(slabValue || "ALL")} | Type: ${escapeHtml(govtLabel)} | Action Filter: ${escapeHtml(tdLabel_)} | IVRS: ${escapeHtml(ivrsSearch || "ALL")}<div style="font-size:0.72rem; font-weight:950; color:#dc2626; margin-top:4px;">Action Taken done (in this list): ${tdDoneCount_} | Pending (No Action): ${rows.length - tdDoneCount_}</div>${diagLine}`;
             listBox.innerHTML = rows.length ? `
                 <div style="display:flex; gap:10px; width:100%; margin:0 auto;">
                     <button id="revenue-pending-pdf-btn" onclick="downloadRevenuePendingList('PDF')" style="flex:1; height:44px; border:none; border-radius:14px; background:#ef4444; color:#ffffff; font-size:0.78rem; font-weight:950;">PDF</button>
@@ -23914,7 +23960,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
         }
 
         function getRevenuePendingExportHeaders() {
-            return ["S.NO", "IVRS NO", "CONSUMER NAME", "FATHER NAME", revenueVillageLabelUpper(), revenueHqLabelUpper(), "TARRIF CATEGORY", "GOVT/NON GOVT", "MOBILE NO", "ARREARS", "NET BILL", "PAID (CASH LIST)", "BALANCE AMOUNT", "TD DATE / TIME"];
+            return ["S.NO", "IVRS NO", "CONSUMER NAME", "FATHER NAME", revenueVillageLabelUpper(), revenueHqLabelUpper(), "TARRIF CATEGORY", "GOVT/NON GOVT", "MOBILE NO", "ARREARS", "NET BILL", "PAID (CASH LIST)", "BALANCE AMOUNT", "ACTION DATE / TIME"];
         }
 
         function getRevenuePendingExportRows(rows) {
@@ -27312,8 +27358,8 @@ const MASTER_SECURE_API_URL = "";        (function () {
                                 <th style="border:1px solid #93c5fd; padding:4px; word-break:break-word;">HQ Name</th>
                                 <th style="border:1px solid #93c5fd; padding:4px; word-break:break-word;">No of Consumer Paid</th>
                                 <th style="border:1px solid #93c5fd; padding:4px; word-break:break-word;">TOTAL AMT (LAKH)</th>
-                                <th style="border:1px solid #93c5fd; padding:4px; word-break:break-word;">No of Line TD</th>
-                                <th style="border:1px solid #93c5fd; padding:4px; word-break:break-word;">TD AMT (LAKH)</th>
+                                <th style="border:1px solid #93c5fd; padding:4px; word-break:break-word;">No of Action Taken</th>
+                                <th style="border:1px solid #93c5fd; padding:4px; word-break:break-word;">ACTION AMT (LAKH)</th>
                             </tr>
                         </thead>
                         <tbody>${bodyRows}</tbody>
@@ -27343,7 +27389,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
         }
 
         function getRevenueReportHeaders() {
-            return ["S.NO", "TYPE", "IVRS NO", "CONSUMER NAME", "FATHER NAME", revenueVillageLabelUpper(), revenueHqLabelUpper(), "TARRIF CATEGORY", "MOBILE NO", "ARREARS", "NET BILL", "PAID DATE", "PAID TIME", "PAID AMOUNT", "TD DATE", "TD TIME", "TD AMOUNT", "TD REMARK"];
+            return ["S.NO", "TYPE", "IVRS NO", "CONSUMER NAME", "FATHER NAME", revenueVillageLabelUpper(), revenueHqLabelUpper(), "TARRIF CATEGORY", "MOBILE NO", "ARREARS", "NET BILL", "PAID DATE", "PAID TIME", "PAID AMOUNT", "ACTION DATE", "ACTION TIME", "ACTION AMOUNT", "ACTION REMARK"];
         }
 
         // LINE TD rows: show NGB cash-list payment (not staff "Paid By Staff" entries) in PAID DATE / PAID AMOUNT.
@@ -27396,7 +27442,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
 
         function getRevenueReportRows(rows) {
             return rows.map((row, index) => [
-                index + 1, row.reportType === "TD" ? "LINE TD" : "PAID",
+                index + 1, row.reportType === "TD" ? "ACTION TAKEN" : "PAID",
                 row.ivrsNo,
                 row.consumerName,
                 row.fatherName,
@@ -27518,14 +27564,14 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:8px; width:100%; margin:0 auto 8px;">
                     <div style="background:#f0fdfa; border-radius:12px; padding:8px 4px; text-align:center;"><div style="font-size:0.54rem; font-weight:850; color:#0e7490; text-transform:uppercase;">Total Entries</div><div style="font-size:0.95rem; font-weight:950; color:#0e7490; margin-top:2px;">${totalEntries}</div></div>
                     <div style="background:#ecfdf5; border-radius:12px; padding:8px 4px; text-align:center;"><div style="font-size:0.54rem; font-weight:850; color:#166534; text-transform:uppercase;">Paid</div><div style="font-size:0.95rem; font-weight:950; color:#166534; margin-top:2px;">${totals.paidCount}</div></div>
-                    <div style="background:#fff1f2; border-radius:12px; padding:8px 4px; text-align:center;"><div style="font-size:0.54rem; font-weight:850; color:#9f1239; text-transform:uppercase;">Line TD</div><div style="font-size:0.95rem; font-weight:950; color:#9f1239; margin-top:2px;">${totals.tdCount}</div></div>
+                    <div style="background:#fff1f2; border-radius:12px; padding:8px 4px; text-align:center;"><div style="font-size:0.54rem; font-weight:850; color:#9f1239; text-transform:uppercase;">Action Taken</div><div style="font-size:0.95rem; font-weight:950; color:#9f1239; margin-top:2px;">${totals.tdCount}</div></div>
                 </div>
                 <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:8px; width:100%; margin:0 auto 10px;">
                     <div style="background:#f0fdfa; border-radius:12px; padding:8px 4px; text-align:center;"><div style="font-size:0.54rem; font-weight:850; color:#0e7490; text-transform:uppercase;">Total Amt</div><div style="font-size:0.85rem; font-weight:950; color:#0e7490; margin-top:2px;">${formatProgressReportDisplayAmount(totalAmount)}</div></div>
                     <div style="background:#ecfdf5; border-radius:12px; padding:8px 4px; text-align:center;"><div style="font-size:0.54rem; font-weight:850; color:#166534; text-transform:uppercase;">Paid Amt</div><div style="font-size:0.85rem; font-weight:950; color:#166534; margin-top:2px;">${formatProgressReportDisplayAmount(totals.paidAmount)}</div></div>
-                    <div style="background:#fff1f2; border-radius:12px; padding:8px 4px; text-align:center;"><div style="font-size:0.54rem; font-weight:850; color:#9f1239; text-transform:uppercase;">TD Amt</div><div style="font-size:0.85rem; font-weight:950; color:#9f1239; margin-top:2px;">${formatProgressReportDisplayAmount(totals.tdAmount)}</div></div>
+                    <div style="background:#fff1f2; border-radius:12px; padding:8px 4px; text-align:center;"><div style="font-size:0.54rem; font-weight:850; color:#9f1239; text-transform:uppercase;">Action Amt</div><div style="font-size:0.85rem; font-weight:950; color:#9f1239; margin-top:2px;">${formatProgressReportDisplayAmount(totals.tdAmount)}</div></div>
                 </div>
-                <div class="summary-wrapper"><div class="summary-table-header" style="grid-template-columns: 1.15fr 0.75fr 0.95fr 0.75fr 0.95fr;"><div>${colLabel}</div><div>PAID</div><div>PAID AMT</div><div>LINE TD</div><div>TD AMT</div></div>`;
+                <div class="summary-wrapper"><div class="summary-table-header" style="grid-template-columns: 1.15fr 0.75fr 0.95fr 0.75fr 0.95fr;"><div>${colLabel}</div><div>PAID</div><div>PAID AMT</div><div>ACTION TAKEN</div><div>ACTION AMT</div></div>`;
             if (!rows.length) {
                 html += `${scEmptyState_(`No revenue entry for today's date.`)}`;
             } else {
@@ -27534,7 +27580,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     html += `<div class="summary-table-row${rowClass}" style="grid-template-columns: 1.15fr 0.75fr 0.95fr 0.75fr 0.95fr;"><div>${row.name}</div><div>${row.paidCount}</div><div class="text-emerald-700 font-black">${formatProgressReportDisplayAmount(row.paidAmount)}</div><div>${row.tdCount}</div><div class="text-rose-700 font-black">${formatProgressReportDisplayAmount(row.tdAmount)}</div></div>`;
                 });
             }
-            html += `</div><div class="summary-footer"><div class="font-black text-slate-800 text-center">GRAND TOTAL (Today)</div><div class="mt-2 grid grid-cols-2 gap-2 text-center text-[11px] font-black"><div class="rounded-xl bg-emerald-50 border border-emerald-200 p-2">Paid: ${totals.paidCount}<br>${formatProgressReportDisplayAmount(totals.paidAmount)}</div><div class="rounded-xl bg-rose-50 border border-rose-200 p-2">Line TD: ${totals.tdCount}<br>${formatProgressReportDisplayAmount(totals.tdAmount)}</div></div></div>`;
+            html += `</div><div class="summary-footer"><div class="font-black text-slate-800 text-center">GRAND TOTAL (Today)</div><div class="mt-2 grid grid-cols-2 gap-2 text-center text-[11px] font-black"><div class="rounded-xl bg-emerald-50 border border-emerald-200 p-2">Paid: ${totals.paidCount}<br>${formatProgressReportDisplayAmount(totals.paidAmount)}</div><div class="rounded-xl bg-rose-50 border border-rose-200 p-2">Action Taken: ${totals.tdCount}<br>${formatProgressReportDisplayAmount(totals.tdAmount)}</div></div></div>`;
             return html;
         }
 
@@ -27563,7 +27609,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
             const reportMeta = meta || getRevenueReportMeta(title);
             const headers = getRevenueReportHeaders();
             const reportRows = getRevenueReportRows(rows);
-            const summaryHeaders = ["DC Name", "HQ Name", "No of Consumer Paid", "Total Paid Amount", "No of Line TD", "TD Amount"];
+            const summaryHeaders = ["Zone Name", "HQ Name", "No of Consumer Paid", "Total Paid Amount", "No of Action Taken", "Action Amount"];
             const summaryDataRows = buildRevenueSummaryRows(rows);
             const summaryRows = summaryDataRows.map((row) => [
                 row.dcName,
@@ -27783,9 +27829,9 @@ const MASTER_SECURE_API_URL = "";        (function () {
             if (typeValue === "PAID") return "Paid by Staff";
             if (typeValue === "TD") {
                 const st = document.getElementById("revenue-report-td-status")?.value || "";
-                return st === "PAID" ? "TD by Staff - Paid after TD" : (st === "UNPAID" ? "TD by Staff - Unpaid (pending)" : "TD by Staff");
+                return st === "PAID" ? "Action Taken by Staff - Paid after Action" : (st === "UNPAID" ? "Action Taken by Staff - Unpaid (pending)" : "Action Taken by Staff");
             }
-            return "Paid + TD Both";
+            return "Paid + Action Taken Both";
         }
 
         function getRevenueSelectedReportTitle() {
@@ -28074,7 +28120,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 } catch (_) {}
                 if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 600 * attempt));
             }
-            const error = new Error("TD data could not be loaded (full scope) - error shown because the report would be incomplete");
+            const error = new Error("Action Taken data could not be loaded (full scope) - error shown because the report would be incomplete");
             error.tdFailed = true;
             throw error;
         }
@@ -28430,7 +28476,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 ? getRevenueCombinedFilteredEntries("MONTHLY", document.getElementById("revenue-report-month")?.value || getTodayIsoDate().slice(0, 7))
                 : getRevenueCombinedFilteredEntries("DAILY", document.getElementById("revenue-report-date")?.value || getTodayIsoDate());
             populateRevenueReportHqOptions(baseRows);
-            tableBox.innerHTML = renderRevenueReportHtml(getRevenueSelectedReportRows(), "No paid/TD entry in the selected date/month.");
+            tableBox.innerHTML = renderRevenueReportHtml(getRevenueSelectedReportRows(), "No paid/action entry in the selected date/month.");
 
             const scopeKey = activeDiv || "CIRCLE";
             if (revenueReportLoadedScopeKey === scopeKey) return;
@@ -28442,7 +28488,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     ? getRevenueCombinedFilteredEntries("MONTHLY", document.getElementById("revenue-report-month")?.value || getTodayIsoDate().slice(0, 7))
                     : getRevenueCombinedFilteredEntries("DAILY", document.getElementById("revenue-report-date")?.value || getTodayIsoDate());
                 populateRevenueReportHqOptions(refreshedBaseRows);
-                tableBox.innerHTML = renderRevenueReportHtml(getRevenueSelectedReportRows(), "No paid/TD entry in the selected date/month.");
+                tableBox.innerHTML = renderRevenueReportHtml(getRevenueSelectedReportRows(), "No paid/action entry in the selected date/month.");
             }).catch(() => {});
         }
 
@@ -28466,7 +28512,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                         ? getRevenueCombinedFilteredEntries("MONTHLY", document.getElementById("revenue-report-month")?.value || getTodayIsoDate().slice(0, 7))
                         : getRevenueCombinedFilteredEntries("DAILY", document.getElementById("revenue-report-date")?.value || getTodayIsoDate());
                     populateRevenueReportHqOptions(baseRows);
-                    tableBox.innerHTML = renderRevenueReportHtml(getRevenueSelectedReportRows(), "No paid/TD entry in the selected date/month.");
+                    tableBox.innerHTML = renderRevenueReportHtml(getRevenueSelectedReportRows(), "No paid/action entry in the selected date/month.");
                 };
                 const scopeKey = activeDC;
                 if (revenueReportLoadedScopeKey === scopeKey) { renderDcNow(); return; }
@@ -28490,7 +28536,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
             const cachedRows = peekRevenueReportScopedCache_(dcList, revenueReportMode, periodValue);
             if (cachedRows) {
                 populateRevenueReportHqOptions(cachedRows);
-                tableBox.innerHTML = renderRevenueReportHtml(getRevenueScopedSelectedReportRows_(cachedRows), "No paid/TD entry in the selected date/month.");
+                tableBox.innerHTML = renderRevenueReportHtml(getRevenueScopedSelectedReportRows_(cachedRows), "No paid/action entry in the selected date/month.");
             }
             // Cache na ho to Division/Circle par bhi wahi SYNCING progress (pehle sirf "load ho raha hai" text).
             const scDivProgress = cachedRows ? null : renderSyncingProgress(tableBox, scReportViewValid_);
@@ -28502,7 +28548,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     return renderRevenueReportDownloadLegacyScoped_(renderToken);
                 }
                 populateRevenueReportHqOptions(result.rows);
-                tableBox.innerHTML = renderRevenueReportHtml(getRevenueScopedSelectedReportRows_(result.rows), "No paid/TD entry in the selected date/month.");
+                tableBox.innerHTML = renderRevenueReportHtml(getRevenueScopedSelectedReportRows_(result.rows), "No paid/action entry in the selected date/month.");
             } catch (error) {
                 if (scDivProgress) scDivProgress.stop();
                 if (renderToken !== revenueReportRenderToken) return;

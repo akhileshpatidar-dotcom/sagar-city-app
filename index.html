@@ -1217,7 +1217,7 @@
                         </label>
                         <label style="display:flex; align-items:center; justify-content:center; gap:7px; min-height:42px; border:1.5px solid #fca5a5; border-radius:14px; background:#fff1f2; color:#991b1b; font-size:0.82rem; font-weight:950;">
                             <input type="checkbox" id="revenue-action-td" onchange="selectRevenueAction('TD')" style="width:18px; height:18px;">
-                            Line TD
+                            Action Taken
                         </label>
                     </div>
                 </div>
@@ -1232,9 +1232,10 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M4 8h3l1.5-2h7L17 8h3v11H4V8Z"></path>
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"></path>
                         </svg>
-                        <span>Capture TD Photo</span>
+                        <span>Capture Photo (GPS)</span>
                     </button>
-                    <div id="revenue-td-photo-status" style="text-align:center; color:#9a3412; font-size:0.68rem; font-weight:900; margin-top:7px;">Photo pending</div>
+                    <div id="revenue-td-photo-status" style="text-align:center; color:#9a3412; font-size:0.68rem; font-weight:900; margin-top:7px;">Photos: 0/3 (at least 1 photo with GPS is required)</div>
+                    <button type="button" onclick="clearRevenueTdPhotos()" style="display:block; margin:6px auto 0; background:none; border:none; color:#b91c1c; font-size:0.66rem; font-weight:900; text-decoration:underline;">Clear photos</button>
                     <label style="display:block; text-align:center; color:#9a3412; font-size:0.72rem; font-weight:950; text-transform:uppercase; margin:10px 0 7px;">Remark</label>
                     <textarea id="revenue-td-remark" placeholder="Write the remark here" style="width:100%; min-height:70px; border:1.5px solid #fdba74; border-radius:14px; padding:10px; font-size:0.82rem; font-weight:800; resize:vertical; outline:none;"></textarea>
                     <button id="revenue-td-submit-btn" onclick="submitRevenueTdAction()" style="width:100%; height:50px; margin-top:10px; border:none; border-radius:16px; background:#000; color:#fff; font-size:1rem; font-weight:950; text-transform:uppercase; box-shadow:0 10px 18px rgba(0,0,0,0.20);">Submit</button>
@@ -1387,14 +1388,14 @@
                     <option value="">All HQ</option>
                 </select>
                 <select id="revenue-report-type" onchange="scRevTdStatusToggle_(); renderRevenueReportDownload()" style="width:100%; max-width:360px; height:38px; margin:6px auto 0; display:block; border:1.2px solid #93c5fd; border-radius:12px; padding:0 12px; font-size:0.74rem; font-weight:900; color:#0f172a; background:#ffffff;">
-                    <option value="">Paid + TD Both</option>
+                    <option value="">Paid + Action Taken Both</option>
                     <option value="PAID">Paid by Staff</option>
-                    <option value="TD">TD by Staff</option>
+                    <option value="TD">Action Taken by Staff</option>
                 </select>
                 <select id="revenue-report-td-status" onchange="renderRevenueReportDownload()" style="width:100%; max-width:360px; height:38px; margin:6px auto 0; display:none; border:1.2px solid #93c5fd; border-radius:12px; padding:0 12px; font-size:0.74rem; font-weight:900; color:#0f172a; background:#ffffff;">
-                    <option value="">All TD (Paid + Unpaid)</option>
-                    <option value="PAID">TD - Paid after TD</option>
-                    <option value="UNPAID">TD - Unpaid (still pending)</option>
+                    <option value="">All Action Taken (Paid + Unpaid)</option>
+                    <option value="PAID">Action Taken - Paid after Action</option>
+                    <option value="UNPAID">Action Taken - Unpaid (still pending)</option>
                 </select>
                 <div style="display:flex; gap:10px; width:100%; max-width:360px; margin:9px auto 0;">
                     <button id="revenue-report-pdf-btn" onclick="downloadRevenueSelectedReport('PDF')" style="flex:1; height:34px; border:none; border-radius:11px; background:#ef4444; color:#ffffff; font-size:0.66rem; font-weight:950;">PDF</button>
@@ -1566,9 +1567,9 @@
                 </select>
                 <!-- USER REQUEST (2026-09-24): Pending DO List - Line TD filter -->
                 <select id="revenue-pending-td" onchange="scheduleRevenuePendingRender()" style="width:100%; max-width:360px; height:38px; margin:6px auto 0; display:block; border:1.5px solid #fb923c; border-radius:15px; padding:0 14px; font-size:0.74rem; font-weight:900; color:#0f172a; background:#ffffff;">
-                    <option value="">All (Pending No Action + TD)</option>
+                    <option value="">All (Pending No Action + Action Taken)</option>
                     <option value="NOACTION">Pending (No Action)</option>
-                    <option value="TD">TD (Line TD done)</option>
+                    <option value="TD">Action Taken (done)</option>
                 </select>
                 <input id="revenue-pending-ivrs-search" type="tel" inputmode="numeric" maxlength="15" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,15); scheduleRevenuePendingRender(220)" placeholder="Search IVRS Number" style="width:100%; max-width:360px; height:52px; margin:10px auto 0; display:block; border:1.5px solid #60a5fa; border-radius:15px; padding:0 14px; text-align:center; font-size:0.9rem; font-weight:900; color:#0f172a; background:#ffffff;">
                 <div id="revenue-pending-status" style="width:100%; max-width:360px; margin:14px auto 0; border-radius:16px; padding:12px; background:#f8fafc; border:1.5px dashed #fdba74; color:#475569; font-size:0.75rem; font-weight:850; line-height:1.45; text-align:center;">
