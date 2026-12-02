@@ -1,14 +1,13 @@
 {
-  "name": "पायी गई अनियमितता — Ready template for Panchnama",
-  "short_name": "Panchnama",
-  "description": "Ready to copy 'Payi Gayi Aniyamitata' paragraphs — Section 135 / 126 / 138 / Other",
+  "name": "Sagar City Division App",
+  "short_name": "Sagar City",
+  "description": "Sagar City Division App - revenue collection and reports app for Madhya Pradesh Electricity Department field staff.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#1f3864",
-  "theme_color": "#1f3864",
-  "lang": "hi",
+  "background_color": "#f1f5f9",
+  "theme_color": "#0d9488",
   "icons": [
     {
       "src": "icon-192.png",
@@ -23,7 +22,7 @@
       "purpose": "any"
     },
     {
-      "src": "icon-maskable-512.png",
+      "src": "icon-512-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
