@@ -227,9 +227,10 @@ const MASTER_SECURE_API_URL = "";        (function () {
         // (HQ/Village/Category/Net Bill Slab/Govt-NonGovt) aur Top Defaulters
         // (Govt-NonGovt) wali SAME filter dropdowns honi chahiye - jo category
         // active hai usi ke hisaab se sahi filter set dikhta hai.
-        let freezeNonPayeeFilterState = { division: "", dc: "", hq: "", village: "", category: "", slab: "", govt: "", payment: "" };
+        let freezeNonPayeeFilterState = { division: "", dc: "", hq: "", village: "", category: "", slab: "", govt: "", payment: "", status: "" };
         let freezeDefaultersGovtFilter = "";
         let freezeDefaultersPaymentFilter = "";
+        let freezeDefaultersStatusFilter = ""; // Top 20/50: Consumer Status (ACTIVE / INACTIVE)
 
         // ===== Meeter Cheking state (2026-09-10) =====
         let meterCheckingRows = [], meterCheckingRowsLoadedDcKey = "";
@@ -5047,10 +5048,37 @@ const MASTER_SECURE_API_URL = "";        (function () {
             const body = document.getElementById("summary-content");
             if (body) body.innerHTML = renderFreezeModuleSummaryHtml();
         }
+        // SAGAR (2026-12-02, USER REQUEST): Consumer Status (ACTIVE / INACTIVE) dropdown - Non Payee, Arrears aur Pending DO List me
+        // sabse last me. Status Master (CONSUMER STATUS column) se DC+IVRS ke hisaab se milta hai, isliye purane freeze par bhi chalta hai.
+        var scStatusMapCache_ = new Map();
+        function scStatusMapForDc_(dcName) {
+            const dc = normalizeDcName(dcName);
+            const rows = getRevenueMasterRowsForDc(dc);
+            let hit = scStatusMapCache_.get(dc);
+            if (!hit || hit.rows !== rows) {
+                const m = new Map();
+                rows.forEach((r) => m.set(normalizeRevenueIvrs(r.ivrsNo), String(r.consumerStatus || "").trim().toUpperCase()));
+                hit = { rows, m };
+                scStatusMapCache_.set(dc, hit);
+            }
+            return hit.m;
+        }
+        function scConsumerStatusOf_(dcName, ivrsNo) {
+            return scStatusMapForDc_(dcName).get(normalizeRevenueIvrs(ivrsNo)) || "";
+        }
+        function scStatusMatch_(dcName, ivrsNo, filterValue) {
+            if (!filterValue) return true;
+            return scConsumerStatusOf_(dcName, ivrsNo) === filterValue;
+        }
+        function scStatusSelectHtml_(current, onchangeJs, styleCss) {
+            return `<select onchange="${onchangeJs}" style="${styleCss}"><option value="">All Consumer Status</option><option value="ACTIVE" ${current === "ACTIVE" ? "selected" : ""}>Active</option><option value="INACTIVE" ${current === "INACTIVE" ? "selected" : ""}>Inactive</option></select>`;
+        }
+        function scStatusLabel_(v) { return v === "ACTIVE" ? "Active" : (v === "INACTIVE" ? "Inactive" : "All"); }
         function resetFreezeFilterState() {
-            freezeNonPayeeFilterState = { division: "", dc: "", hq: "", village: "", category: "", slab: "", govt: "", payment: "" };
+            freezeNonPayeeFilterState = { division: "", dc: "", hq: "", village: "", category: "", slab: "", govt: "", payment: "", status: "" };
             freezeDefaultersGovtFilter = "";
             freezeDefaultersPaymentFilter = "";
+            freezeDefaultersStatusFilter = "";
         }
 
         function isFreezeCategoryDefaultersType() {
@@ -5088,6 +5116,12 @@ const MASTER_SECURE_API_URL = "";        (function () {
         function setFreezeDefaultersGovtFilter(value) {
             freezeDefaultersGovtFilter = value || "";
             scFzSaveFilter_("np", "govt", value);
+            const body = document.getElementById("summary-content");
+            if (body) body.innerHTML = renderFreezeModuleSummaryHtml();
+        }
+
+        function setFreezeDefaultersStatusFilter(value) {
+            freezeDefaultersStatusFilter = value || "";
             const body = document.getElementById("summary-content");
             if (body) body.innerHTML = renderFreezeModuleSummaryHtml();
         }
@@ -5211,6 +5245,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 return rowsWithStatus.filter((row) => (
                     (!g || (g === "GOVT" ? row.govt_flag === "GOVT" : row.govt_flag !== "GOVT"))
                     && isFreezePaymentStatusMatch_(row, freezeDefaultersPaymentFilter)
+                    && scStatusMatch_(row.dc_name, row.ivrs_no, freezeDefaultersStatusFilter)
                 ));
             }
             const f = freezeNonPayeeFilterState;
@@ -5224,6 +5259,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 && isFreezeNetBillInSlab(row, f.slab)
                 && (!f.govt || (f.govt === "GOVT" ? row.govt_flag === "GOVT" : row.govt_flag !== "GOVT"))
                 && isFreezePaymentStatusMatch_(row, f.payment)
+                && scStatusMatch_(row.dc_name, row.ivrs_no, f.status)
             ));
         }
 
@@ -5348,6 +5384,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 const scFzG_ = freezeDefaultersGovtFilter;
                 scFzBase_ = scopedRowsWithStatus
                     .filter((row) => !scFzG_ || (scFzG_ === "GOVT" ? row.govt_flag === "GOVT" : row.govt_flag !== "GOVT"))
+                    .filter((row) => scStatusMatch_(row.dc_name, row.ivrs_no, freezeDefaultersStatusFilter)) // Consumer Status pehle, phir Top N
                     .slice()
                     .sort((a, b) => Number(b.pending_amount || 0) - Number(a.pending_amount || 0))
                     .slice(0, scFzN_);
@@ -5456,7 +5493,13 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     .map((r) => ({ ...r, pendingAmount: parseRevenuePendingAmount(r.netBill || 0) }))
                     .filter((r) => r.pendingAmount > 0);
                 const sortDesc = (l) => l.slice().sort((a, b) => b.pendingAmount - a.pendingAmount);
-                list = [...sortDesc(all.filter((r) => !r.govtFlag)).slice(0, n), ...sortDesc(all.filter((r) => !!r.govtFlag)).slice(0, n)];
+                // Consumer Status filter ke liye: ACTIVE aur INACTIVE ka alag-alag Top N (Govt / Non Govt alag) rakhte hain;
+                // status chunne par usi me se Top N, "All" par dono ka milakar sabse bade N (compute me kata jaata hai).
+                const stMaps_ = {};
+                const stOf_ = (r) => { const d = normalizeDcName(r.dcName || ""); const m = stMaps_[d] || (stMaps_[d] = scStatusMapForDc_(d)); return m.get(normalizeRevenueIvrs(r.ivrsNo)) || ""; };
+                all.forEach((r) => { r._inactive = stOf_(r) === "INACTIVE"; });
+                const pickTop_ = (grp) => [...sortDesc(grp.filter((r) => !r.govtFlag)).slice(0, n), ...sortDesc(grp.filter((r) => !!r.govtFlag)).slice(0, n)];
+                list = [...pickTop_(all.filter((r) => !r._inactive)), ...pickTop_(all.filter((r) => r._inactive))];
             }
             const out = list.map((r) => ({
                 dc_name: normalizeDcName(r.dcName || ""), ivrs_no: r.ivrsNo || "", consumer_name: r.consumerName || "",
@@ -5912,18 +5955,19 @@ const MASTER_SECURE_API_URL = "";        (function () {
             if (isFreezeCategoryDefaultersType()) {
                 const g = freezeDefaultersGovtFilter === "GOVT" ? "Govt" : (freezeDefaultersGovtFilter === "NONGOVT" ? "Non Govt" : "All (Govt + Non Govt)");
                 const p = freezeDefaultersPaymentFilter === "PAID" ? "Paid (incl. Part Paid)" : (freezeDefaultersPaymentFilter === "PART_PAID" ? "Part Paid only" : (freezeDefaultersPaymentFilter === "PENDING" ? "Pending (Unpaid + Part Paid balance)" : "All Payment Status"));
-                return `Filters: ${g} | Payment: ${p}`;
+                return `Filters: ${g} | Payment: ${p} | Consumer Status: ${scStatusLabel_(freezeDefaultersStatusFilter)}`;
             }
             const f = freezeNonPayeeFilterState;
             const parts = [];
             if (activeViewLevel === "CIRCLE") parts.push(`Division: ${f.division || "All"}`);
             if (activeViewLevel !== "DC") parts.push(`ZONE: ${f.dc || "All"}`);
-            parts.push(`HQ: ${f.hq || "All"}`);
-            parts.push(`Village: ${f.village || "All"}`);
+            parts.push(`Feeder: ${f.hq || "All"}`);
+            parts.push(`Group: ${f.village || "All"}`);
             parts.push(`Category: ${f.category || "All"}`);
             parts.push(`Slab: ${f.slab || "All"}`);
             parts.push(`Govt: ${f.govt === "GOVT" ? "Govt" : (f.govt === "NONGOVT" ? "Non Govt" : "All")}`);
             parts.push(`Payment: ${f.payment === "PAID" ? "Paid (incl. Part Paid)" : (f.payment === "PART_PAID" ? "Part Paid only" : (f.payment === "PENDING" ? "Pending (Unpaid + Part Paid balance)" : "All"))}`);
+            parts.push(`Consumer Status: ${scStatusLabel_(f.status)}`);
             return `Filters: ${parts.join(" | ")}`;
         }
 
@@ -6308,7 +6352,8 @@ const MASTER_SECURE_API_URL = "";        (function () {
                         <option value="PAID" ${freezeDefaultersPaymentFilter === "PAID" ? "selected" : ""}>Paid (incl. Part Paid)</option>
                         <option value="PART_PAID" ${freezeDefaultersPaymentFilter === "PART_PAID" ? "selected" : ""}>Part Paid only</option>
                         <option value="PENDING" ${freezeDefaultersPaymentFilter === "PENDING" ? "selected" : ""}>Pending (Unpaid + Part Paid)</option>
-                    </select>`;
+                    </select>
+                    ${scStatusSelectHtml_(freezeDefaultersStatusFilter, "setFreezeDefaultersStatusFilter(this.value)", "width:100%; height:38px; margin:5px auto 0; display:block; border:1.5px solid #fda4af; border-radius:12px; padding:0 12px; font-size:0.72rem; font-weight:900; color:#0f172a; background:#ffffff;")}`;
             } else {
                 const f = freezeNonPayeeFilterState;
                 const divDcSetForUi_ = getFreezeSelectedDivisionDcSet_();
@@ -6345,7 +6390,8 @@ const MASTER_SECURE_API_URL = "";        (function () {
                         <option value="PAID" ${f.payment === "PAID" ? "selected" : ""}>Paid (incl. Part Paid)</option>
                         <option value="PART_PAID" ${f.payment === "PART_PAID" ? "selected" : ""}>Part Paid only</option>
                         <option value="PENDING" ${f.payment === "PENDING" ? "selected" : ""}>Pending (Unpaid + Part Paid)</option>
-                    </select>`;
+                    </select>
+                    ${scStatusSelectHtml_(f.status, "setFreezeNonPayeeFilter('status', this.value)", freezeSelectStyle)}`;
             }
             filterBlockHtml += scFzResetBtnHtml_();
             let html = `
@@ -7914,15 +7960,15 @@ const MASTER_SECURE_API_URL = "";        (function () {
         // kisi bhi order me call hone par TDZ error kabhi na aaye.
         // =====================================================================
         var ARREARS_1L_THRESHOLD_ = 100000;
-        var arrears1LLiveFilter_ = { dc: "", govt: "", payment: "" };
-        var arrears1LFreezeFilter_ = { division: "", dc: "", hq: "", category: "", slab: "", govt: "", payment: "" };
+        var arrears1LLiveFilter_ = { dc: "", govt: "", payment: "", status: "" };
+        var arrears1LFreezeFilter_ = { division: "", dc: "", hq: "", category: "", slab: "", govt: "", payment: "", status: "" };
 
         function resetArrears1LLiveFilter_() {
-            arrears1LLiveFilter_ = { dc: "", govt: "", payment: "" };
+            arrears1LLiveFilter_ = { dc: "", govt: "", payment: "", status: "" };
         }
 
         function resetArrears1LFreezeFilter_() {
-            arrears1LFreezeFilter_ = { division: "", dc: "", hq: "", category: "", slab: "", govt: "", payment: "" };
+            arrears1LFreezeFilter_ = { division: "", dc: "", hq: "", category: "", slab: "", govt: "", payment: "", status: "" };
         }
 
         function getArrears1LStatus_(paidAmount, balance) {
@@ -8035,6 +8081,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 && scCatMatch_(r.tariffSub || r.tariffCategory, f.category)
                 && (!f.slab || r.slab === f.slab)
                 && (!f.govt || (f.govt === "GOVT" ? r.govt : !r.govt))
+                && scStatusMatch_(r.dcName, r.ivrsNo, f.status)
                 && (!f.payment || (isFreeze
                     ? (f.payment === "PAID" ? r.paidAmount > 0 : r.status === f.payment) // UPDATE 154: PAID me part paid bhi
                     : (f.payment === "PAID" ? r.inPaidBucket : true)))
@@ -8155,7 +8202,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     <option value="">Fresh Pending List (Unpaid - arrears 1 Lakh+)</option>
                     <option value="PAID" ${f.payment === "PAID" ? "selected" : ""}>Paid List (arrears fell below 1 Lakh)</option>
                     <option value="ALL" ${f.payment === "ALL" ? "selected" : ""}>All List (Paid + Unpaid)</option>
-                </select>`;
+                </select>` + scStatusSelectHtml_(f.status, `${setter}('status', this.value)`, selectStyle);
             }
             if (isFreeze) {
                 html += `<select onchange="${setter}('payment', this.value)" style="${selectStyle}">
@@ -8163,7 +8210,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     <option value="PAID" ${f.payment === "PAID" ? "selected" : ""}>Paid (incl. Part Paid)</option>
                     <option value="PART_PAID" ${f.payment === "PART_PAID" ? "selected" : ""}>Part Paid only</option>
                     <option value="UNPAID" ${f.payment === "UNPAID" ? "selected" : ""}>Unpaid (No payment)</option>
-                </select>` + scFzResetBtnHtml_();
+                </select>` + scStatusSelectHtml_(f.status, `${setter}('status', this.value)`, selectStyle) + scFzResetBtnHtml_();
             }
             {
                 // Summary cards (same layout as the other Freeze reports): counts row, then amounts row. Used by both Freeze and Live.
@@ -8650,6 +8697,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 if (activeViewLevel !== "DC") filterParts.push(`ZONE: ${f.dc || "All"}`);
                 filterParts.push(`Govt: ${f.govt === "GOVT" ? "Govt" : (f.govt === "NONGOVT" ? "Non Govt" : "All")}`);
                 filterParts.push(`Payment: ${isFreeze ? (f.payment ? f.payment.replace("_", " ") : "All") : (f.payment === "PAID" ? "Paid" : (f.payment === "ALL" ? "All" : "Fresh Pending (Unpaid)"))}`);
+                filterParts.push(`Consumer Status: ${scStatusLabel_(f.status)}`);
                 const filtersLine = `Filters - ${filterParts.join(" | ")}`;
                 const reportTitle = `${isFreeze ? "Freeze" : "Live"}-Revenue Report - ${isFreeze && arrearsIsSlabFreeze_() ? "Arrears Slab Wise" : (isFreeze && arrearsIsPumpFreeze_() ? "Arrears Pump Consumer" : "Arrears Above 1 Lakh")} - ${scope} - ${kind === "SUMMARY" ? "Summary" : "Full List"}`;
                 const fileName = `${reportTitle}-${getTodayIsoDate()}`.replace(/[\\/:*?"<>|]+/g, "_");
@@ -23721,6 +23769,8 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 if (slabSelect) slabSelect.value = "";
                 const ivrsSearch = document.getElementById("revenue-pending-ivrs-search");
                 if (ivrsSearch) ivrsSearch.value = "";
+                const statusFilterEl_ = document.getElementById("revenue-pending-status-filter");
+                if (statusFilterEl_) statusFilterEl_.value = "";
                 if (pendingListProgress) await pendingListProgress.finish();
                 if (refreshToken !== revenuePendingPaidRefreshToken) return;
                 renderRevenuePendingList();
@@ -23864,9 +23914,11 @@ const MASTER_SECURE_API_URL = "";        (function () {
             const slabValue = document.getElementById("revenue-pending-arrears-slab")?.value || "";
             const govtValue = document.getElementById("revenue-pending-govt")?.value || "";
             const ivrsSearch = normalizeRevenueIvrs(document.getElementById("revenue-pending-ivrs-search")?.value || "");
+            const statusValue_ = document.getElementById("revenue-pending-status-filter")?.value || "";
             return revenuePendingBaseRows.filter((row) => {
                 const ivrsNo = normalizeRevenueIvrs(row.ivrsNo);
                 return ivrsNo
+                    && (!statusValue_ || String(row.consumerStatus || "").toUpperCase() === statusValue_)
                     && getRevenuePendingNetBillAmount(row) > 0
                     && (!ivrsSearch || ivrsNo.includes(ivrsSearch))
                     && (!hqValue || normalizeLookupValue(row.hqName) === normalizeLookupValue(hqValue))
@@ -23902,10 +23954,12 @@ const MASTER_SECURE_API_URL = "";        (function () {
             const slabValue = document.getElementById("revenue-pending-arrears-slab")?.value || "";
             const govtValue = document.getElementById("revenue-pending-govt")?.value || "";
             const ivrsSearch = normalizeRevenueIvrs(document.getElementById("revenue-pending-ivrs-search")?.value || "");
+            const statusValue_ = document.getElementById("revenue-pending-status-filter")?.value || "";
             const out = [];
             revenuePendingBaseRows.forEach((row) => {
                 const ivrsNo = normalizeRevenueIvrs(row.ivrsNo);
                 if (!ivrsNo || !(getRevenuePendingNetBillAmount(row) > 0)) return;
+                if (statusValue_ && String(row.consumerStatus || "").toUpperCase() !== statusValue_) return;
                 if (ivrsSearch && !ivrsNo.includes(ivrsSearch)) return;
                 if (hqValue && normalizeLookupValue(row.hqName) !== normalizeLookupValue(hqValue)) return;
                 if (villageValue && normalizeLookupValue(row.village) !== normalizeLookupValue(villageValue)) return;
@@ -23967,7 +24021,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
             // poora hai lekin fir bhi Pending zyada hai to IVRS format/matching me
             // dikkat hai.
             const diagLine = `<div style="font-size:0.66rem; color:#64748b; margin-top:4px;">Diagnostic - Canonical Master: ${revenuePendingDiag.masterRows} | Cash List Paid (current month): ${revenuePendingDiag.uploadedFetched} | Paid-by-Staff: not used</div>`;
-            statusBox.innerHTML = `${incompleteWarning}${scPendAllZones_().length ? `<div style="font-size:0.7rem; color:#9a3412; margin-bottom:4px;">${scPendAllZones_().map((z_) => `${escapeHtml(z_)}: <strong>${rows.filter((r_) => normalizeDcName(r_.dcName) === z_).length}</strong>`).join(" | ")}</div>` : ""}Pending Consumer: <strong>${rows.length}</strong>${rows.some((r) => r._part) ? ` (incl. ${rows.filter((r) => r._part).length} part-paid, balance amount pending)` : ""} | Feeder: ${escapeHtml(hqValue || "ALL")} | Group: ${escapeHtml(villageValue || "ALL")} | Category: ${escapeHtml(categoryValue || "ALL")} | Net Bill Slab: ${escapeHtml(slabValue || "ALL")} | Type: ${escapeHtml(govtLabel)} | Action Filter: ${escapeHtml(tdLabel_)} | IVRS: ${escapeHtml(ivrsSearch || "ALL")}<div style="font-size:0.72rem; font-weight:950; color:#dc2626; margin-top:4px;">Action Taken done (in this list): ${tdDoneCount_} | Pending (No Action): ${rows.length - tdDoneCount_}</div>${diagLine}`;
+            statusBox.innerHTML = `${incompleteWarning}${scPendAllZones_().length ? `<div style="font-size:0.7rem; color:#9a3412; margin-bottom:4px;">${scPendAllZones_().map((z_) => `${escapeHtml(z_)}: <strong>${rows.filter((r_) => normalizeDcName(r_.dcName) === z_).length}</strong>`).join(" | ")}</div>` : ""}Pending Consumer: <strong>${rows.length}</strong>${rows.some((r) => r._part) ? ` (incl. ${rows.filter((r) => r._part).length} part-paid, balance amount pending)` : ""} | Feeder: ${escapeHtml(hqValue || "ALL")} | Group: ${escapeHtml(villageValue || "ALL")} | Category: ${escapeHtml(categoryValue || "ALL")} | Net Bill Slab: ${escapeHtml(slabValue || "ALL")} | Type: ${escapeHtml(govtLabel)} | Action Filter: ${escapeHtml(tdLabel_)} | Consumer Status: ${scStatusLabel_(document.getElementById("revenue-pending-status-filter")?.value || "")} | IVRS: ${escapeHtml(ivrsSearch || "ALL")}<div style="font-size:0.72rem; font-weight:950; color:#dc2626; margin-top:4px;">Action Taken done (in this list): ${tdDoneCount_} | Pending (No Action): ${rows.length - tdDoneCount_}</div>${diagLine}`;
             listBox.innerHTML = rows.length ? `
                 <div style="display:flex; gap:10px; width:100%; margin:0 auto;">
                     <button id="revenue-pending-pdf-btn" onclick="downloadRevenuePendingList('PDF')" style="flex:1; height:44px; border:none; border-radius:14px; background:#ef4444; color:#ffffff; font-size:0.78rem; font-weight:950;">PDF</button>
@@ -24014,7 +24068,8 @@ const MASTER_SECURE_API_URL = "";        (function () {
             const slabValue = document.getElementById("revenue-pending-arrears-slab")?.value || "ALL-NET-BILL";
             const govtValue = document.getElementById("revenue-pending-govt")?.value || "ALL-TYPE";
             const tdValue = document.getElementById("revenue-pending-td")?.value || "";
-            return `pending-list-${activeDC || (scPendAllZones_().length ? "ALL-ZONES" : "DC")}-${hqValue}-${villageValue}-${categoryValue}-${slabValue}-${govtValue}${tdValue ? "-" + tdValue : ""}`.replace(/[\\/:*?"<>|]+/g, "_");
+            const stValue_ = document.getElementById("revenue-pending-status-filter")?.value || "";
+            return `pending-list-${activeDC || (scPendAllZones_().length ? "ALL-ZONES" : "DC")}-${hqValue}-${villageValue}-${categoryValue}-${slabValue}-${govtValue}${tdValue ? "-" + tdValue : ""}${stValue_ ? "-" + stValue_ : ""}`.replace(/[\\/:*?"<>|]+/g, "_");
         }
 
         function setRevenuePendingDownloadState(isLoading, message = "", ok = true) {

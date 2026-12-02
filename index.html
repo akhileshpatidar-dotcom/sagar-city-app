@@ -1571,6 +1571,11 @@
                     <option value="NOACTION">Pending (No Action)</option>
                     <option value="TD">Action Taken (done)</option>
                 </select>
+                <select id="revenue-pending-status-filter" onchange="scheduleRevenuePendingRender()" style="width:100%; max-width:360px; height:38px; margin:6px auto 0; display:block; border:1.5px solid #fb923c; border-radius:15px; padding:0 14px; font-size:0.74rem; font-weight:900; color:#0f172a; background:#ffffff;">
+                    <option value="">All Consumer Status</option>
+                    <option value="ACTIVE">Active</option>
+                    <option value="INACTIVE">Inactive</option>
+                </select>
                 <input id="revenue-pending-ivrs-search" type="tel" inputmode="numeric" maxlength="15" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,15); scheduleRevenuePendingRender(220)" placeholder="Search IVRS Number" style="width:100%; max-width:360px; height:52px; margin:10px auto 0; display:block; border:1.5px solid #60a5fa; border-radius:15px; padding:0 14px; text-align:center; font-size:0.9rem; font-weight:900; color:#0f172a; background:#ffffff;">
                 <div id="revenue-pending-status" style="width:100%; max-width:360px; margin:14px auto 0; border-radius:16px; padding:12px; background:#f8fafc; border:1.5px dashed #fdba74; color:#475569; font-size:0.75rem; font-weight:850; line-height:1.45; text-align:center;">
                     Loading pending list...
