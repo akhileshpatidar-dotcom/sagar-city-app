@@ -20783,6 +20783,12 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 <div class="revenue-td-blink" style="margin-top:7px; background:#fef2f2; border:1.5px solid #ef4444; border-radius:12px; padding:7px; text-align:center;">
                     <div style="font-size:0.76rem; font-weight:950; color:#991b1b;">Action Taken - ${escapeHtml(tdEntry.tdDate || "-")} ${escapeHtml(formatRevenuePaidTime(tdEntry.tdTime))}</div>
                     ${tdEntry.remark ? `<div style="font-size:0.62rem; font-weight:850; color:#7f1d1d; margin-top:2px;">Remark: ${escapeHtml(tdEntry.remark)}</div>` : ""}
+                    ${(() => {
+                        const pl_ = scTdPhotoLinks_(tdEntry.photoLink);
+                        const thumbs_ = pl_.p.map((u, i) => u ? `<a href="${escapeHtml(u)}" target="_blank" rel="noopener" style="display:inline-block;"><img src="${escapeHtml(scTdDriveThumb_(u))}" alt="Photo ${i + 1}" loading="lazy" style="width:64px; height:64px; object-fit:cover; border-radius:8px; border:1.5px solid #fca5a5; background:#fee2e2;" onerror="this.outerHTML='&lt;span style=&quot;font-size:0.62rem;font-weight:900;color:#1d4ed8;text-decoration:underline;&quot;&gt;Photo ${i + 1}&lt;/span&gt;'"></a>` : "").join("");
+                        const map_ = pl_.gps ? `<a href="${escapeHtml(pl_.gps)}" target="_blank" rel="noopener" style="font-size:0.64rem; font-weight:950; color:#1d4ed8; text-decoration:underline;">GPS Map</a>` : "";
+                        return (thumbs_ || map_) ? `<div style="display:flex; flex-wrap:wrap; gap:6px; justify-content:center; align-items:center; margin-top:6px;">${thumbs_}${map_}</div>` : "";
+                    })()}
                 </div>
             ` : "";
 
@@ -27388,8 +27394,29 @@ const MASTER_SECURE_API_URL = "";        (function () {
             return renderRevenueSummaryTable(rows);
         }
 
+        // ACTION TAKEN photos: PHOTO LINK cell has lines "PHOTO 1: url", "PHOTO 2: url", "PHOTO 3: url", "GPS: map url"
+        function scTdPhotoLinks_(raw) {
+            const out = { p: ["", "", ""], gps: "" };
+            const text = String(raw || "");
+            let loose = 0;
+            text.split(/\r?\n/).forEach((ln) => {
+                const t = ln.trim();
+                if (!t) return;
+                let m = t.match(/^PHOTO\s*(\d)\s*:\s*(https?:\/\/\S+)/i);
+                if (m) { const k = Number(m[1]) - 1; if (k >= 0 && k < 3) out.p[k] = m[2]; return; }
+                m = t.match(/^GPS\s*:\s*(https?:\/\/\S+)/i);
+                if (m) { out.gps = m[1]; return; }
+                m = t.match(/^(https?:\/\/\S+)/i);
+                if (m && loose < 3) { out.p[loose++] = m[1]; }
+            });
+            return out;
+        }
+        function scTdDriveThumb_(url) {
+            const m = String(url || "").match(/\/d\/([\w-]+)/) || String(url || "").match(/[?&]id=([\w-]+)/);
+            return m ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w240` : "";
+        }
         function getRevenueReportHeaders() {
-            return ["S.NO", "TYPE", "IVRS NO", "CONSUMER NAME", "FATHER NAME", revenueVillageLabelUpper(), revenueHqLabelUpper(), "TARRIF CATEGORY", "MOBILE NO", "ARREARS", "NET BILL", "PAID DATE", "PAID TIME", "PAID AMOUNT", "ACTION DATE", "ACTION TIME", "ACTION AMOUNT", "ACTION REMARK"];
+            return ["S.NO", "TYPE", "IVRS NO", "CONSUMER NAME", "FATHER NAME", revenueVillageLabelUpper(), revenueHqLabelUpper(), "TARRIF CATEGORY", "MOBILE NO", "ARREARS", "NET BILL", "PAID DATE", "PAID TIME", "PAID AMOUNT", "ACTION DATE", "ACTION TIME", "ACTION AMOUNT", "ACTION REMARK", "PHOTO 1", "PHOTO 2", "PHOTO 3", "GPS MAP"];
         }
 
         // LINE TD rows: show NGB cash-list payment (not staff "Paid By Staff" entries) in PAID DATE / PAID AMOUNT.
@@ -27441,7 +27468,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
         }
 
         function getRevenueReportRows(rows) {
-            return rows.map((row, index) => [
+            return rows.map((row, index) => { const pl_ = row.reportType === "TD" ? scTdPhotoLinks_(row.photoLink) : { p: ["", "", ""], gps: "" }; return [
                 index + 1, row.reportType === "TD" ? "ACTION TAKEN" : "PAID",
                 row.ivrsNo,
                 row.consumerName,
@@ -27458,8 +27485,9 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 row.reportType === "TD" ? row.tdDate : "",
                 row.reportType === "TD" ? formatRevenuePaidTime(row.tdTime) : "",
                 row.reportType === "TD" ? getRevenueTdAmount(row) : "",
-                row.reportType === "TD" ? (row.remark || "") : ""
-            ]);
+                row.reportType === "TD" ? (row.remark || "") : "",
+                pl_.p[0], pl_.p[1], pl_.p[2], pl_.gps
+            ]; });
         }
 
         let revenueLiveProgressToken = 0;
@@ -27667,7 +27695,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 doc.autoTable({
                     startY: listStartY + 2,
                     head: [headers],
-                    body: reportRows.map((items) => items.map(pdfText)),
+                    body: reportRows.map((items) => items.map((v, ci) => (ci >= 18 ? (v ? (ci === 21 ? "MAP" : "VIEW") : "") : pdfText(v)))),
                     theme: "grid",
                     headStyles: { fillColor: [17, 24, 39], textColor: 255, halign: "center" },
                     styles: { fontSize: 5.2, cellPadding: 1.1, halign: "center", overflow: "linebreak" },
@@ -27683,6 +27711,10 @@ const MASTER_SECURE_API_URL = "";        (function () {
                         if (cd.section === "body" && meterCheckingCellHasDevanagari_(cd.cell.raw)) scHindiProxyText_(cd);
                     },
                     didDrawCell: (cd) => {
+                        if (cd.section === "body" && cd.column.index >= 18) {
+                            const u_ = (reportRows[cd.row.index] || [])[cd.column.index];
+                            if (u_) { try { doc.link(cd.cell.x, cd.cell.y, cd.cell.width, cd.cell.height, { url: String(u_) }); } catch (_) {} }
+                        }
                         if (cd.section === "body" && meterCheckingCellHasDevanagari_(cd.cell.raw)) {
                             drawMeterCheckingHindiCell_(doc, cd, [3, 4, 5, 17].includes(cd.column.index) ? "left" : "center");
                         }
@@ -27705,7 +27737,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 [],
                 ["CONSUMER LIST"],
                 headers,
-                ...reportRows
+                ...reportRows.map((items) => items.map((v, ci) => (ci >= 18 && /^https?:\/\//i.test(String(v || "")) ? `=HYPERLINK("${String(v).replace(/"/g, "")}","${ci === 21 ? "MAP" : "VIEW"}")` : v)))
             ]
                 .map((items) => items.map((item) => `"${String(item || "").replace(/"/g, '""')}"`).join(","))
                 .join("\n");
