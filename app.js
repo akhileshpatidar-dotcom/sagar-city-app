@@ -2913,11 +2913,11 @@ const MASTER_SECURE_API_URL = "";        (function () {
         const SC_DIVMASTER_SRC_KEY_ = "sc-divmaster-src-v1";
         const SC_DIVMASTER_COLS_ = [
             { name: "IVRS NO", keys: ["IVRSNO", "IVRS", "IVRSNUMBER"] },
-            { name: "DC NAME", keys: ["DCNAME"], optional: true }, // upload par app khud DC ka naam bharta hai (file ki value ignore)
+            { name: "ZONE NAME", keys: ["ZONENAME", "DCNAME"], optional: true }, // upload par app khud DC ka naam bharta hai (file ki value ignore)
             { name: "CONSUMER NAME", keys: ["CONSUMERNAME"] },
             { name: "FATHER NAME", keys: ["FATHERNAME", "FATHER"] },
-            { name: "VILLAGE", keys: ["VILLAGE"] },
-            { name: "HQ NAME", keys: ["HQNAME", "HQ"] },
+            { name: "GROUP", keys: ["GROUP", "VILLAGE"] },
+            { name: "FEEDER NAME", keys: ["FEEDERNAME", "FEEDER", "HQNAME", "HQ"] },
             { name: "CONNECTION DATE", keys: ["CONNECTIONDATE", "DATEOFCONNECTION"], optional: true },
             { name: "CONSUMER STATUS", keys: ["CONSUMERSTATUS"], optional: true },
             { name: "BENEFICIARY", keys: ["BENEFICIARY", "BENEFICIARYNAME"], optional: true },
@@ -2942,7 +2942,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
             }));
             return map;
         })();
-        const SC_DIVMASTER_DCNAME_IDX_ = SC_DIVMASTER_COLS_.findIndex((c) => c.name === "DC NAME");
+        const SC_DIVMASTER_DCNAME_IDX_ = SC_DIVMASTER_COLS_.findIndex((c) => c.name === "ZONE NAME");
         let scDivMasterMeta_ = {};
         let scDivMasterRefreshing_ = null;
         let scDivMasterLastAt_ = 0;
@@ -11781,8 +11781,8 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 for (const n of names) { const c = scCompact_(n); if (!c) continue; const i = headerC.indexOf(c); if (i >= 0) return i; }
                 return -1;
             };
-            const iIvrs = col("IVRS NO", "IVRS"), iHq = (() => { let i = col("HQ NAME", "HQ", "HQNAME", "HEADQUARTER", "HEAD QUARTER", "H.Q.", "H.Q", "H Q", "HQ_NAME", "HEADQUATER"); if (i < 0) i = headerC.findIndex((c) => c.includes("HQNAME") || c.includes("HEADQUARTER") || c.includes("HEADQUATER")); return i; })(), iGovt = col("GOVT/NON GOVT", "GOVT"), iDate = col("LAST PAYMENT DATE"),
-                iCat = col("TARRIF CATEGORY", "TARIFF CATEGORY"), iMob = col("MOBILE NO", "MOBILE"), iArr = col("ARREARS"), iNet = col("NET BILL"), iName = col("CONSUMER NAME"), iFath = col("FATHER NAME"), iVill = col("VILLAGE");
+            const iIvrs = col("IVRS NO", "IVRS"), iHq = (() => { let i = col("HQ NAME", "FEEDER NAME", "FEEDER", "HQ", "HQNAME", "HEADQUARTER", "HEAD QUARTER", "H.Q.", "H.Q", "H Q", "HQ_NAME", "HEADQUATER"); if (i < 0) i = headerC.findIndex((c) => c.includes("HQNAME") || c.includes("FEEDER") || c.includes("HEADQUARTER") || c.includes("HEADQUATER")); return i; })(), iGovt = col("GOVT/NON GOVT", "GOVT"), iDate = col("LAST PAYMENT DATE"),
+                iCat = col("TARRIF CATEGORY", "TARIFF CATEGORY"), iMob = col("MOBILE NO", "MOBILE"), iArr = col("ARREARS"), iNet = col("NET BILL"), iName = col("CONSUMER NAME"), iFath = col("FATHER NAME"), iVill = col("VILLAGE", "GROUP");
             const need = [["IVRS NO", iIvrs], ["HQ NAME", iHq], ["LAST PAYMENT DATE", iDate], ["TARRIF CATEGORY", iCat], ["MOBILE NO", iMob], ["NET BILL", iNet], ["GOVT/NON GOVT", iGovt], ["ARREARS", iArr], ["CONSUMER NAME", iName], ["FATHER NAME", iFath], ["VILLAGE", iVill]];
             const missing = need.filter((x) => x[1] < 0).map((x) => x[0]);
             if (missing.length) add("r", `Column not found: ${missing.join(", ")}`, "Write the column name in the first row exactly as required", [], { count: missing.length, hqList: (rows[0] || []).map((h) => "[" + String(h == null ? "" : h).trim() + "]").slice(0, 40) });
@@ -20349,8 +20349,8 @@ const MASTER_SECURE_API_URL = "";        (function () {
             const ivrsIndex = findIndex(["IVRS"], 0);
             const nameIndex = findIndex(["CONSUMERNAME", "CONSUMER"], 1);
             const fatherIndex = findIndex(["FATHERNAME", "FATHER"], 2);
-            const villageIndex = findIndex(["VILLAGE"], 3);
-            const hqIndex = findIndex(["HQNAME", "HQ"], 4);
+            const villageIndex = findIndex(["VILLAGE", "GROUP"], 3);
+            const hqIndex = findIndex(["HQNAME", "FEEDERNAME", "HQ", "FEEDER"], 4);
             const categoryIndex = findIndex(["TARRIFCATEGORY", "TARIFFCATEGORY", "CATEGORY"], 5);
             const mobileIndex = findIndex(["MOBILENO", "MOBILE"], 6);
             const arrearsIndex = findIndex(["ARREARS"], 7);
@@ -20667,8 +20667,8 @@ const MASTER_SECURE_API_URL = "";        (function () {
             const ivrsIndex = findIndex(["IVRS"], 0);
             const nameIndex = findIndex(["CONSUMERNAME", "CONSUMER"], 1);
             const fatherIndex = findIndex(["FATHERNAME", "FATHER"], 2);
-            const villageIndex = findIndex(["VILLAGE"], 3);
-            const hqIndex = findIndex(["HQNAME", "HQ"], 4);
+            const villageIndex = findIndex(["VILLAGE", "GROUP"], 3);
+            const hqIndex = findIndex(["HQNAME", "FEEDERNAME", "HQ", "FEEDER"], 4);
             const categoryIndex = findIndex(["TARRIFCATEGORY", "TARIFFCATEGORY", "CATEGORY"], 5);
             const mobileIndex = findIndex(["MOBILENO", "MOBILE"], 6);
             const arrearsIndex = findIndex(["ARREARS"], 7);
@@ -25934,11 +25934,11 @@ const MASTER_SECURE_API_URL = "";        (function () {
         // UPDATE 127 (2026-10-29, USER REQUEST): galat data (jaise HQ NAME me HQ ki jagah EZ0220... jaisa consumer/service number) upload se PEHLE warning.
         // Upload rokta nahi, sirf saaf dikhata hai + upload par extra confirm.
         function scDivMasterBadRows_(rows) {
-            const hqIdx = SC_DIVMASTER_COLS_.findIndex((c) => c.name === "HQ NAME");
+            const hqIdx = SC_DIVMASTER_COLS_.findIndex((c) => c.name === "FEEDER NAME");
             const bad = [];
             (rows || []).forEach((r) => {
                 const hq = String(r[hqIdx] ?? "").trim();
-                if (hq && /\d{6,}/.test(hq)) bad.push({ iv: String(r[0] ?? ""), village: String(r[SC_DIVMASTER_COLS_.findIndex((c) => c.name === "VILLAGE")] ?? ""), hq });
+                if (hq && /\d{6,}/.test(hq)) bad.push({ iv: String(r[0] ?? ""), village: String(r[SC_DIVMASTER_COLS_.findIndex((c) => c.name === "GROUP")] ?? ""), hq });
             });
             return bad;
         }
