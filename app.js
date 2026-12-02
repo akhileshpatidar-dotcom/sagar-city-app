@@ -2956,7 +2956,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
             String(csvText || "").split(/\r?\n/).forEach((line, i) => {
                 if (!line.trim()) return;
                 const c = splitCsvLine(line);
-                if (i === 0 && /^DC\s*NAME$/i.test(String(c[0] || "").trim())) return;
+                if (i === 0 && /^(DC|ZONE)\s*NAME$/i.test(String(c[0] || "").trim())) return;
                 const dc = normalizeDcName(c[0]);
                 if (!dc) return;
                 out[dc] = {
@@ -3024,7 +3024,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     try {
                         const res = await fetchWithTimeout(`${scDivMasterSheetUrl_(division, 0)}&t=${Date.now()}`, { cache: "no-store" }, 15000);
                         const txt = res.ok ? await res.text() : "";
-                        if (!txt || /^\s*</.test(txt) || !/DC\s*NAME/i.test(txt.slice(0, 40))) return;
+                        if (!txt || /^\s*</.test(txt) || !/(DC|ZONE)\s*NAME/i.test(txt.slice(0, 40))) return;
                         const parsed = scDivMasterParseMeta_(txt, division);
                         // UPDATE 177 (2026-11-13, USER REQUEST): META purana ho (tab khali kar di par META me ROWS/UPLOADED bacha ho) to bhi,
                         // jis DC ki tab me sirf header hai usko "0 rows" maano - taaki Revenue side (Daily Brief/reports) me wo DC na dikhe.
