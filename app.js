@@ -4363,6 +4363,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
             if (cat === "TOP50") return "Top 50 Defaulters";
             if (cat === "ARREARS_1L") return "Arrears Above 1 Lakh"; // ISOLATED ADDITION (2026-09-23)
             if (cat === "ARREARS_PUMP") return "Arrears Pump Consumer";
+            if (cat === "ARREARS_PD") return "Arrears PD Consumer"; // p28
             if (cat === "ARREARS_SLAB") return "Arrears Slab Wise"; // 2026-10-24
             if (cat === "CATEGORY_WISE") return "Arrears Category Wise";
             return "Non Payee From 3 Month";
@@ -5022,7 +5023,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
         function scFzApplySaved_(cat) {
             try {
                 const sv = scFzSaved_ || {};
-                const isAr = cat === "ARREARS_1L" || cat === "ARREARS_PUMP" || cat === "ARREARS_SLAB";
+                const isAr = cat === "ARREARS_1L" || cat === "ARREARS_PUMP" || cat === "ARREARS_SLAB" || cat === "ARREARS_PD";
                 const isTop = cat === "TOP20" || cat === "TOP50";
                 const fam = sv[isAr ? "ar" : "np"] || {};
                 const lvl = activeViewLevel;
@@ -5558,7 +5559,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
 
         async function loadRevenueProgressFreezeData() {
             // ISOLATED ADDITION (2026-09-23): Arrears Above 1 Lakh ka apna loader (master data se, backend snapshot nahi)
-            if (progressFreezeCategory === "ARREARS_1L" || progressFreezeCategory === "ARREARS_PUMP" || progressFreezeCategory === "ARREARS_SLAB") return loadArrears1LFreezeData_();
+            if (progressFreezeCategory === "ARREARS_1L" || progressFreezeCategory === "ARREARS_PUMP" || progressFreezeCategory === "ARREARS_SLAB" || progressFreezeCategory === "ARREARS_PD") return loadArrears1LFreezeData_();
             if (progressFreezeCategory === "CATEGORY_WISE") return loadCategoryWiseFreezeData_(); // 2026-10-29
             if (scFreezeMasterMode_() && SC_FREEZE_MASTER_CATS_.indexOf(progressFreezeCategory) >= 0) return loadMasterFreezeData_(); // 2026-10-21
             progressFreezeLoading = true;
@@ -5681,7 +5682,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
         // value) chunne/dobara khulne par koi fetch nahi, seedha placeholder
         // par wapas.
         function setProgressFreezeCategory(value) {
-            const valid = ["NP3", "NP6", "SINCE_CONNECTION", "NP5Y", "TOP20", "TOP50", "ARREARS_1L", "ARREARS_PUMP", "ARREARS_SLAB", "CATEGORY_WISE"];
+            const valid = ["NP3", "NP6", "SINCE_CONNECTION", "NP5Y", "TOP20", "TOP50", "ARREARS_1L", "ARREARS_PUMP", "ARREARS_SLAB", "CATEGORY_WISE", "ARREARS_PD"];
             if (value === "CATEGORY_WISE") progressCategoryGovtFilter = "";
             resetArrears1LFreezeFilter_(); // ISOLATED ADDITION (2026-09-23): Arrears Above 1 Lakh filters
             if (!valid.includes(value)) {
@@ -6158,7 +6159,8 @@ const MASTER_SECURE_API_URL = "";        (function () {
             ["ARREARS_1L", "Arrears Above 1 Lakh", "#0f172a", "#e2e8f0"],
             ["ARREARS_PUMP", "Arrears Pump Consumer", "#0f172a", "#e2e8f0"],
             ["ARREARS_SLAB", "Arrears Slab Wise", "#0f172a", "#e2e8f0"],
-            ["CATEGORY_WISE", "Arrears Category Wise", "#0f172a", "#e2e8f0"] // 2026-10-29: Live se yahan shift (Master + Cash List)
+            ["CATEGORY_WISE", "Arrears Category Wise", "#0f172a", "#e2e8f0"], // 2026-10-29: Live se yahan shift (Master + Cash List)
+            ["ARREARS_PD", "Arrears PD Consumer", "#0f172a", "#e2e8f0"] // p28 (2026-12-03): INACTIVE (PD) consumers with arrears
         ];
         function scFzCategoryDropdownHtml_() {
             const cur = SC_FZ_CATS_.find((c) => c[0] === progressFreezeCategory);
@@ -6172,7 +6174,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
             const scFzGroups_ = [
                 ["NP", "Non Payee", ["NP3", "NP6", "SINCE_CONNECTION", "NP5Y"], "#1d4ed8", "#dbeafe"],
                 ["TOP", "Top Defaulters", ["TOP20", "TOP50"], "#c2410c", "#ffedd5"],
-                ["ARR", "Arrears", ["ARREARS_1L", "ARREARS_PUMP", "ARREARS_SLAB", "CATEGORY_WISE"], "#0f172a", "#cbd5e1"]
+                ["ARR", "Arrears", ["ARREARS_1L", "ARREARS_PUMP", "ARREARS_SLAB", "CATEGORY_WISE", "ARREARS_PD"], "#0f172a", "#cbd5e1"]
             ];
             const items = scFzGroups_.map((g) => {
                 const hasCur = g[2].indexOf(progressFreezeCategory) >= 0;
@@ -6303,7 +6305,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
             }
             // ISOLATED ADDITION (2026-09-23): Arrears Above 1 Lakh ka apna render (neeche wala NP3/NP6/Top flow untouched)
             if (progressFreezeCategory === "CATEGORY_WISE") return categorySelectHtml + scFzInfoBlockHtml_() + renderFzCategoryWiseHtml_(); // 2026-10-29
-            if (progressFreezeCategory === "ARREARS_1L" || progressFreezeCategory === "ARREARS_PUMP" || progressFreezeCategory === "ARREARS_SLAB") return categorySelectHtml + scFzInfoBlockHtml_() + renderArrears1LFreezeHtml_();
+            if (progressFreezeCategory === "ARREARS_1L" || progressFreezeCategory === "ARREARS_PUMP" || progressFreezeCategory === "ARREARS_SLAB" || progressFreezeCategory === "ARREARS_PD") return categorySelectHtml + scFzInfoBlockHtml_() + renderArrears1LFreezeHtml_();
             const data = computeRevenueFreezeReportData();
             if (!data || data.error) {
                 // BUG FIX (2026-09-13): Pehle yahan sirf error text tha, user ko
@@ -7987,6 +7989,8 @@ const MASTER_SECURE_API_URL = "";        (function () {
         function arrearsIsPumpFreeze_() { return progressFreezeCategory === "ARREARS_PUMP"; }
         // 2026-10-24 (USER REQUEST): Freeze me "Arrears Slab Wise" - Master NET BILL (> 0) ke slab; paid/matching Arrears 1 Lakh jaisa hi.
         function arrearsIsSlabFreeze_() { return progressFreezeCategory === "ARREARS_SLAB"; }
+        // p28 (2026-12-03, USER REQUEST): Freeze Arrears me "Arrears PD Consumer" - master me CONSUMER STATUS = INACTIVE aur Net Bill > 0.
+        function arrearsIsPdFreeze_() { return progressFreezeCategory === "ARREARS_PD"; }
         var ARREARS_SLABS_ = [
             { k: "0-5000", lo: 0, hi: 5000, l: "\u20B90 - \u20B95,000" },
             { k: "5000-10000", lo: 5000, hi: 10000, l: "\u20B95,000 - \u20B910,000" },
@@ -8004,13 +8008,14 @@ const MASTER_SECURE_API_URL = "";        (function () {
         function arrearsIsPumpRow_(row) {
             return /^LV\s*-?\s*5/i.test(String(row.tariffCategory || row.category || "").trim()) || normalizeRevenueCategory(row.tariffCategory || row.category || "") === "LV5";
         }
-        function buildArrears1LBaseRowsFromMaster_(targetDcs, pump, slabMode) {
+        function buildArrears1LBaseRowsFromMaster_(targetDcs, pump, slabMode, pdMode) {
             const rows = [];
             (targetDcs || []).forEach((dc) => {
                 const dcName = normalizeDcName(dc);
                 getRevenueMasterRowsForDc(dc).forEach((row) => {
                     const netBill = parseRevenuePendingAmount(row.netBill || 0);
-                    if (pump) { if (!(arrearsIsPumpRow_(row) && netBill > 0)) return; }
+                    if (pdMode) { if (!(netBill > 0 && String(row.consumerStatus || "").trim().toUpperCase() === "INACTIVE")) return; }
+                    else if (pump) { if (!(arrearsIsPumpRow_(row) && netBill > 0)) return; }
                     else if (slabMode) { if (!(netBill > 0)) return; }
                     else if (!(netBill >= ARREARS_1L_THRESHOLD_)) return;
                     rows.push({
@@ -8165,9 +8170,10 @@ const MASTER_SECURE_API_URL = "";        (function () {
             const selectStyle = "width:100%; height:38px; margin:5px auto 0; display:block; border:1.5px solid #fb923c; border-radius:14px; padding:0 12px; font-size:0.74rem; font-weight:900; color:#0f172a; background:#fff;";
             const pumpMode_ = isFreeze && arrearsIsPumpFreeze_();
             const slabMode_ = isFreeze && arrearsIsSlabFreeze_();
-            let html = `<div style="font-size:0.75rem; font-weight:950; color:#9f1239; text-align:center; margin-top:8px;">${slabMode_ ? "ARREARS SLAB WISE" : (pumpMode_ ? "ARREARS PUMP CONSUMER" : "ARREARS ABOVE 1 LAKH")} (${isFreeze ? "FREEZE" : "LIVE"})</div>
+            const pdMode_ = isFreeze && arrearsIsPdFreeze_(); // p28
+            let html = `<div style="font-size:0.75rem; font-weight:950; color:#9f1239; text-align:center; margin-top:8px;">${pdMode_ ? "ARREARS PD CONSUMER" : slabMode_ ? "ARREARS SLAB WISE" : (pumpMode_ ? "ARREARS PUMP CONSUMER" : "ARREARS ABOVE 1 LAKH")} (${isFreeze ? "FREEZE" : "LIVE"})</div>
                 <div style="font-size:0.58rem; font-weight:800; color:#64748b; text-align:center; margin-top:2px; line-height:1.5;">${isFreeze
-                    ? (slabMode_ ? "All consumers in master data with arrears (Net Bill &gt; 0), grouped by Net Bill slab. Paid is matched from the Cash List (LV5: Metered = Normal list, Unmetered = AG list)." : pumpMode_ ? "All LV5 (Pump / Agriculture, incl. 5.1 and 5.4) consumers in master data with arrears (Net Bill &gt; 0). Metered consumers are matched with the NORMAL cash list and Unmetered consumers with the AG cash list. Counted as PAID on any payment (green = fully PAID, red = PART PAID)." : "All consumers in master data with Net Bill &ge; &#8377;1 Lakh. Counted as PAID on any payment (green = fully PAID, red = PART PAID).")
+                    ? (pdMode_ ? "All INACTIVE (PD) consumers in master data with arrears (Net Bill &gt; 0). Counted as PAID on any payment (green = fully PAID, red = PART PAID)." : slabMode_ ? "All consumers in master data with arrears (Net Bill &gt; 0), grouped by Net Bill slab. Paid is matched from the Cash List (LV5: Metered = Normal list, Unmetered = AG list)." : pumpMode_ ? "All LV5 (Pump / Agriculture, incl. 5.1 and 5.4) consumers in master data with arrears (Net Bill &gt; 0). Metered consumers are matched with the NORMAL cash list and Unmetered consumers with the AG cash list. Counted as PAID on any payment (green = fully PAID, red = PART PAID)." : "All consumers in master data with Net Bill &ge; &#8377;1 Lakh. Counted as PAID on any payment (green = fully PAID, red = PART PAID).")
                     : "Net Bill &ge; &#8377;1 Lakh in master data, payment fully matched from Cash List. Once arrears fall below 1 Lakh the consumer is counted as PAID and removed from the fresh pending list."}</div>`;
             if (isFreeze && activeViewLevel === "CIRCLE") { // 2026-10-25: Division filter sabhi freeze arrears reports me
                 const divOptions = Object.keys(divisionConfigs).map((dv) => `<option value="${escapeHtml(dv)}" ${f.division === dv ? "selected" : ""}>${escapeHtml(dv)}</option>`).join("");
@@ -8182,7 +8188,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 html += `<select onchange="${setter}('dc', this.value)" style="${selectStyle}"><option value="">All Zones</option>${dcOptions}</select>`;
             }
             if (isFreeze) { // 2026-10-25: HQ + Category sabhi freeze arrears reports me (Slab dropdown sirf Slab report me)
-                if (activeViewLevel === "DC") {
+                if (activeViewLevel === "DC" && !pdMode_) {
                     const hqOpts = [...new Set((allRows || []).map((r) => r.hqName).filter(Boolean))].sort().map((h) => `<option value="${escapeHtml(h)}" ${f.hq === h ? "selected" : ""}>${escapeHtml(h)}</option>`).join("");
                     html += `<select onchange="${setter}('hq', this.value)" style="${selectStyle}"><option value="">${escapeHtml(revenueHqAllLabel())}</option>${hqOpts}</select>`;
                 }
@@ -8210,7 +8216,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     <option value="PAID" ${f.payment === "PAID" ? "selected" : ""}>Paid (incl. Part Paid)</option>
                     <option value="PART_PAID" ${f.payment === "PART_PAID" ? "selected" : ""}>Part Paid only</option>
                     <option value="UNPAID" ${f.payment === "UNPAID" ? "selected" : ""}>Unpaid (No payment)</option>
-                </select>` + scStatusSelectHtml_(f.status, `${setter}('status', this.value)`, selectStyle) + scFzResetBtnHtml_();
+                </select>` + (pdMode_ ? "" : scStatusSelectHtml_(f.status, `${setter}('status', this.value)`, selectStyle)) + scFzResetBtnHtml_();
             }
             {
                 // Summary cards (same layout as the other Freeze reports): counts row, then amounts row. Used by both Freeze and Live.
@@ -8337,9 +8343,10 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 ]);
                 const pumpLoad_ = arrearsIsPumpFreeze_();
                 const slabLoad_ = arrearsIsSlabFreeze_();
-                const rows = buildArrears1LBaseRowsFromMaster_(targetDcs, pumpLoad_, slabLoad_);
+                const pdLoad_ = arrearsIsPdFreeze_();
+                const rows = buildArrears1LBaseRowsFromMaster_(targetDcs, pumpLoad_, slabLoad_, pdLoad_);
                 lastRevenueProgressFreezeResult = {
-                    active: slabLoad_ ? { freeze_id: "MASTER-ARREARS-SLAB", freeze_date: "", freeze_label: "Master Data (Net Bill slab wise)" } : pumpLoad_ ? { freeze_id: "MASTER-ARREARS-PUMP", freeze_date: "", freeze_label: "Master Data (LV5 Pump consumers with arrears)" } : { freeze_id: "MASTER-ARREARS-1L", freeze_date: "", freeze_label: "Master Data (Net Bill >= 1 Lakh)" },
+                    active: pdLoad_ ? { freeze_id: "MASTER-ARREARS-PD", freeze_date: "", freeze_label: "Master Data (INACTIVE / PD consumers with arrears)" } : slabLoad_ ? { freeze_id: "MASTER-ARREARS-SLAB", freeze_date: "", freeze_label: "Master Data (Net Bill slab wise)" } : pumpLoad_ ? { freeze_id: "MASTER-ARREARS-PUMP", freeze_date: "", freeze_label: "Master Data (LV5 Pump consumers with arrears)" } : { freeze_id: "MASTER-ARREARS-1L", freeze_date: "", freeze_label: "Master Data (Net Bill >= 1 Lakh)" },
                     rows: [], dcStatusMap: {}, arrears1L: true, arrears1LRows: rows
                 };
             } catch (err) {
@@ -8670,7 +8677,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
             let periodLine = "";
             if (isFreeze) {
                 allRows = buildArrears1LFreezeRows_();
-                periodLine = arrearsIsSlabFreeze_() ? "Base: Master Data (Net Bill > 0, slab wise) | Paid: Cash List (LV5: Metered = Normal list, Unmetered = AG list)" : arrearsIsPumpFreeze_() ? "Base: Master Data (LV5 Pump consumers, arrears > 0) | Paid: Cash List (Metered = Normal list, Unmetered = AG list)" : "Base: Master Data (Net Bill >= Rs 1,00,000) | Paid: Cash List";
+                periodLine = arrearsIsPdFreeze_() ? "Base: Master Data (INACTIVE / PD consumers, arrears > 0) | Paid: Cash List" : arrearsIsSlabFreeze_() ? "Base: Master Data (Net Bill > 0, slab wise) | Paid: Cash List (LV5: Metered = Normal list, Unmetered = AG list)" : arrearsIsPumpFreeze_() ? "Base: Master Data (LV5 Pump consumers, arrears > 0) | Paid: Cash List (Metered = Normal list, Unmetered = AG list)" : "Base: Master Data (Net Bill >= Rs 1,00,000) | Paid: Cash List";
             } else {
                 const box = lastRevenueProgressBoxData;
                 if (!box) return showToast("No data available for the report", false);
@@ -8687,7 +8694,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 const filterParts = [];
                 if (isFreeze) {
                     if (activeViewLevel === "CIRCLE") filterParts.push(`Division: ${f.division || "All"}`);
-                    if (activeViewLevel === "DC") filterParts.push(`HQ: ${f.hq || "All"}`);
+                    if (activeViewLevel === "DC" && !arrearsIsPdFreeze_()) filterParts.push(`HQ: ${f.hq || "All"}`);
                     filterParts.push(`Category: ${f.category || "All"}`);
                     if (arrearsIsSlabFreeze_()) {
                         const sl_ = ARREARS_SLABS_.find((x) => x.k === f.slab);
@@ -8697,9 +8704,9 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 if (activeViewLevel !== "DC") filterParts.push(`ZONE: ${f.dc || "All"}`);
                 filterParts.push(`Govt: ${f.govt === "GOVT" ? "Govt" : (f.govt === "NONGOVT" ? "Non Govt" : "All")}`);
                 filterParts.push(`Payment: ${isFreeze ? (f.payment ? f.payment.replace("_", " ") : "All") : (f.payment === "PAID" ? "Paid" : (f.payment === "ALL" ? "All" : "Fresh Pending (Unpaid)"))}`);
-                filterParts.push(`Consumer Status: ${scStatusLabel_(f.status)}`);
+                if (!(isFreeze && arrearsIsPdFreeze_())) filterParts.push(`Consumer Status: ${scStatusLabel_(f.status)}`);
                 const filtersLine = `Filters - ${filterParts.join(" | ")}`;
-                const reportTitle = `${isFreeze ? "Freeze" : "Live"}-Revenue Report - ${isFreeze && arrearsIsSlabFreeze_() ? "Arrears Slab Wise" : (isFreeze && arrearsIsPumpFreeze_() ? "Arrears Pump Consumer" : "Arrears Above 1 Lakh")} - ${scope} - ${kind === "SUMMARY" ? "Summary" : "Full List"}`;
+                const reportTitle = `${isFreeze ? "Freeze" : "Live"}-Revenue Report - ${isFreeze && arrearsIsPdFreeze_() ? "Arrears PD Consumer" : isFreeze && arrearsIsSlabFreeze_() ? "Arrears Slab Wise" : (isFreeze && arrearsIsPumpFreeze_() ? "Arrears Pump Consumer" : "Arrears Above 1 Lakh")} - ${scope} - ${kind === "SUMMARY" ? "Summary" : "Full List"}`;
                 const fileName = `${reportTitle}-${getTodayIsoDate()}`.replace(/[\\/:*?"<>|]+/g, "_");
                 let headers;
                 let bodyRows;
