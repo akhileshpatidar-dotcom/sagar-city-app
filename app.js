@@ -24020,7 +24020,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
             // poora hai lekin fir bhi Pending zyada hai to IVRS format/matching me
             // dikkat hai.
             const diagLine = `<div style="font-size:0.66rem; color:#64748b; margin-top:4px;">Diagnostic - Canonical Master: ${revenuePendingDiag.masterRows} | Cash List Paid (current month): ${revenuePendingDiag.uploadedFetched} | Paid-by-Staff: not used</div>`;
-            statusBox.innerHTML = `${incompleteWarning}${scPendAllZones_().length ? `<div style="font-size:0.7rem; color:#9a3412; margin-bottom:4px;">${scPendAllZones_().map((z_) => `${escapeHtml(z_)}: <strong>${rows.filter((r_) => normalizeDcName(r_.dcName) === z_).length}</strong>`).join(" | ")}</div>` : ""}Pending Consumer: <strong>${rows.length}</strong>${rows.some((r) => r._part) ? ` (incl. ${rows.filter((r) => r._part).length} part-paid, balance amount pending)` : ""} | Feeder: ${escapeHtml(hqValue || "ALL")} | Group: ${escapeHtml(villageValue || "ALL")} | Category: ${escapeHtml(categoryValue || "ALL")} | Net Bill Slab: ${escapeHtml(slabValue || "ALL")} | Type: ${escapeHtml(govtLabel)} | Action Filter: ${escapeHtml(tdLabel_)} | Consumer Status: ${scStatusLabel_(document.getElementById("revenue-pending-status-filter")?.value || "")} | IVRS: ${escapeHtml(ivrsSearch || "ALL")}<div style="font-size:0.72rem; font-weight:950; color:#dc2626; margin-top:4px;">Action Taken done (in this list): ${tdDoneCount_} | Pending (No Action): ${rows.length - tdDoneCount_}</div>${diagLine}`;
+            statusBox.innerHTML = `${incompleteWarning}${scPendAllZones_().length ? `<div style="font-size:0.7rem; color:#9a3412; margin-bottom:4px;">${scPendAllZones_().map((z_) => `${escapeHtml(z_)}: <strong>${rows.filter((r_) => normalizeDcName(r_.dcName) === z_).length}</strong>`).join(" | ")}</div>` : ""}Pending Consumer: <strong>${rows.length}</strong>${rows.some((r) => r._part) ? ` (incl. ${rows.filter((r) => r._part).length} part-paid, balance amount pending)` : ""}`;
             listBox.innerHTML = rows.length ? `
                 <div style="display:flex; gap:10px; width:100%; margin:0 auto;">
                     <button id="revenue-pending-pdf-btn" onclick="downloadRevenuePendingList('PDF')" style="flex:1; height:44px; border:none; border-radius:14px; background:#ef4444; color:#ffffff; font-size:0.78rem; font-weight:950;">PDF</button>
@@ -29992,7 +29992,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
             const villageValue = document.getElementById("revenue-defaulters-village")?.value || "";
             const govtValue = document.getElementById("revenue-defaulters-govt")?.value || "";
             const govtLabel = govtValue === "GOVT" ? "Govt Only" : (govtValue === "NONGOVT" ? "Non Govt Only" : "All");
-            statusBox.innerHTML = `Showing: <strong>Top ${revenueDefaultersLimit}</strong> | ${escapeHtml(revenueHqLabel())}: ${escapeHtml(hqValue || revenueHqAllLabel())} | ${escapeHtml(revenueVillageLabel())}: ${escapeHtml(villageValue || revenueVillageAllLabel())} | Type: ${escapeHtml(govtLabel)} | Found: ${rows.length}`;
+            statusBox.innerHTML = `Showing: <strong>Top ${revenueDefaultersLimit}</strong> | Found: <strong>${rows.length}</strong>`; // p26 simple box
             if (!rows.length) {
                 tableBox.innerHTML = `<div style="background:#ecfdf5; border:1.5px solid #86efac; border-radius:14px; padding:14px; color:#047857; font-size:0.8rem; font-weight:900; text-align:center; margin-top:10px;">No consumer with arrears found in this filter.</div>`;
                 return;
@@ -30394,7 +30394,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
             const categoryLabel = categoryValue ? getRevenueCategoryDisplayLabel(categoryValue) : "All Categories";
             const statusLabel = statusValue === "PAID" ? "Paid Only" : (statusValue === "UNPAID" ? "Unpaid Only" : "All (Paid + Unpaid)");
             const govtLabel = govtValue === "GOVT" ? "Govt Only" : (govtValue === "NONGOVT" ? "Non Govt Only" : "All");
-            statusBox.innerHTML = `Consumer: <strong>${rows.length}</strong> | ${escapeHtml(revenueHqLabel())}: ${escapeHtml(hqValue || "All " + revenueHqLabel())} | ${escapeHtml(revenueVillageLabel())}: ${escapeHtml(villageValue || "All " + revenueVillageLabel())} | Category: ${escapeHtml(categoryLabel)} | Status: ${escapeHtml(statusLabel)} | Type: ${escapeHtml(govtLabel)}`;
+            statusBox.innerHTML = `Consumer: <strong>${rows.length}</strong>`; // p26 simple box
             listBox.innerHTML = rows.length ? `
                 <div style="display:flex; gap:10px; width:100%; margin:10px auto 0;">
                     <button id="revenue-hq-village-list-pdf-btn" onclick="downloadRevenueHqVillageList('PDF')" style="flex:1; height:44px; border:none; border-radius:14px; background:#ef4444; color:#ffffff; font-size:0.78rem; font-weight:950;">PDF</button>
