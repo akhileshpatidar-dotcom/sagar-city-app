@@ -27797,11 +27797,22 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     // tareeke se image bana kar lagate hain (jsPDF Hindi nahi dikha sakta) - size English text ke barabar rehta hai.
                     didParseCell: (cd) => {
                         if (cd.section === "body" && meterCheckingCellHasDevanagari_(cd.cell.raw)) scHindiProxyText_(cd);
+                        // VIEW / MAP link cells: blue + bold (clickable look) - 2026-12-03 USER REQUEST
+                        if (cd.section === "body" && cd.column.index >= 18 && String(cd.cell.raw || "")) { cd.cell.styles.textColor = [29, 78, 216]; cd.cell.styles.fontStyle = "bold"; }
                     },
                     didDrawCell: (cd) => {
                         if (cd.section === "body" && cd.column.index >= 18) {
                             const u_ = (reportRows[cd.row.index] || [])[cd.column.index];
-                            if (u_) { try { doc.link(cd.cell.x, cd.cell.y, cd.cell.width, cd.cell.height, { url: String(u_) }); } catch (_) {} }
+                            if (u_) {
+                                try { doc.link(cd.cell.x, cd.cell.y, cd.cell.width, cd.cell.height, { url: String(u_) }); } catch (_) {}
+                                try { // underline like a hyperlink
+                                    const lt_ = String((cd.cell.text || []).join("") || "");
+                                    const lw_ = doc.getTextWidth(lt_);
+                                    const ly_ = cd.cell.y + cd.cell.height / 2 + 1.0;
+                                    doc.setDrawColor(29, 78, 216); doc.setLineWidth(0.18);
+                                    doc.line(cd.cell.x + cd.cell.width / 2 - lw_ / 2, ly_, cd.cell.x + cd.cell.width / 2 + lw_ / 2, ly_);
+                                } catch (_) {}
+                            }
                         }
                         if (cd.section === "body" && meterCheckingCellHasDevanagari_(cd.cell.raw)) {
                             drawMeterCheckingHindiCell_(doc, cd, [3, 4, 5, 17].includes(cd.column.index) ? "left" : "center");
