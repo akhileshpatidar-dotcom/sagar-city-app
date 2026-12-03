@@ -4440,7 +4440,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
         // (sheet ID khaali, META "STALE", version alag, network) => purana Apps Script raasta.
         // =====================================================================
         const SC_PUB_FREEZE_SHEET_ID = "";
-        const SC_PUB_PAID_SHEET_ID = "";
+        const SC_PUB_PAID_SHEET_ID = "11IQfSFFd3ICsruiHuWDfHpmaz8f-eGcG_c_kgzLb8rw"; // SAGAR PAID PUBLIC CACHE (2026-12-03)
         function scPubParseCsv_(text) {
             const rows = [];
             let row = [], field = "", i = 0, q = false;
@@ -28276,7 +28276,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
         // hai apne batch-level failures ke liye).
         async function fetchRevenueCategoryReconciliationBatch_(dcList, mode, periodValue) {
             if (!revenueCollectionSubmitScriptUrl || !dcList.length) return { supported: false };
-            const batches = revenueReportChunkDcList_(dcList, 6);
+            const batches = revenueReportChunkDcList_(dcList, 2); // SAGAR 2026-12-03: 4 Zone = 2 parallel requests (Apps Script gate = 2) - pehle 1 badi request (~20s)
             const periodParams = revenueReconciliationPeriodParams_(mode, periodValue);
             const expectedPeriodMode = mode === "MONTHLY" ? "month" : "date";
             let capabilityMismatch = false;
