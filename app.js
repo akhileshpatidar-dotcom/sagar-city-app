@@ -10893,7 +10893,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
         function sagarRenderHomeDcs_() {
             const box = document.getElementById("sagar-home-dcs");
             if (!box) return;
-            const accents = ["#2563eb", "#d97706", "#0d9488", "#7c3aed"];
+            const accents = ["#2563eb", "#d97706", "#0d9488", "#e11d48"]; // p27: 4th (SADAR) rose, was purple
             const initials = (n) => { const w = String(n).trim().split(/\s+/); return (w.length > 1 ? w[0][0] + w[1][0] : String(n).slice(0, 2)).toUpperCase(); };
             box.innerHTML = getDivisionDcNames(SAGAR_DIVISION_KEY_).map((dc, i) => {
                 const arg = JSON.stringify(dc).replace(/"/g, "&quot;");
