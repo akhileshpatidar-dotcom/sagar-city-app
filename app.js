@@ -91,6 +91,10 @@ const MASTER_SECURE_API_URL = "";        (function () {
         // full view chun sakta hai. Isse Division/Circle open hote hi anjaane me
         // heavy multi-DC monthly sync shuru nahi hoti.
         let omvigReportMode = "DAILY"; // "DAILY" | "MONTHLY"
+        // p31 (2026-12-04, USER REQUEST - same as Seoni UPDATE 188): Consumer Profile button - opens the MP electricity dept's own
+        // consumer self-portal (mpezmdm.in) for the searched IVRS. Token tested same across different IVRS (shared,
+        // not per-consumer); if the dept ever rotates it, update SC_MDM_TOKEN_ here only.
+        const SC_MDM_TOKEN_ = "a2b6c0d6e1f1";
         const vehicleReadingStorageKey = "sagar_vehicle_reading_state_v1";
         const vehicleReadingListStorageKey = "sagar_vehicle_reading_list_v1";
         const vehicleReadingCsvUrl = "";
@@ -20986,6 +20990,9 @@ const MASTER_SECURE_API_URL = "";        (function () {
                         <span style="flex:1; text-align:center; font-size:0.82rem; font-weight:950; color:#dc2626;">${escapeHtml(record.ivrsNo || searchedIvrs)}</span>
                         <button type="button" onclick="openCurrentRevenueBill()" style="min-width:68px; height:30px; border:none; border-radius:9px; background:#2563eb; color:#fff; font-size:0.57rem; font-weight:950;">VIEW BILL</button>
                     </div>
+                    <div style="margin-top:6px;">
+                        <button type="button" onclick="openCurrentRevenueConsumerProfile()" style="width:100%; height:36px; border:2px dashed #fed7aa; border-radius:10px; background:#ea580c; color:#fff; font-size:0.66rem; font-weight:950; letter-spacing:0.02em; box-shadow:0 3px 8px rgba(234,88,12,0.35); display:flex; align-items:center; justify-content:center; gap:6px;">👤 CONSUMER PROFILE (Tap to Open) <span style="font-size:0.9rem;">&#8599;</span></button>
+                    </div>
                     <div style="background:#ffffff; border:1px solid #dbeafe; border-radius:13px; padding:7px 10px; box-shadow:0 5px 12px rgba(37,99,235,0.06);">
                         <div style="font-size:0.82rem; line-height:1.15; font-weight:950; color:#0f172a; text-align:center;">${escapeHtml(record.consumerName || "-")}</div>
                         <div style="margin-top:2px; font-size:0.67rem; font-weight:850; color:#475569; text-align:center;">S/o ${escapeHtml(record.fatherName || "-")}</div>
@@ -21407,6 +21414,14 @@ const MASTER_SECURE_API_URL = "";        (function () {
             } finally {
                 restoreBtn();
             }
+        }
+
+        // p31: opens the consumer's profile on the MP electricity dept's own self-portal (mpezmdm.in) - the portal's own
+        // Report Type dropdown there gives Notification, Consumption Analysis, Billing Details, Live 15 min Data etc.
+        function openCurrentRevenueConsumerProfile() {
+            const ivrsNo = normalizeRevenueIvrs(currentRevenueRecord?.ivrsNo || "");
+            if (!ivrsNo) return showToast("IVRS No is not available", false);
+            window.open(`https://mpezmdm.in/ConsumerPortal/Consumption?IVRS=${encodeURIComponent(ivrsNo)}&Token=${SC_MDM_TOKEN_}`, "_blank", "noopener");
         }
 
         function openCurrentRevenueBill() {
