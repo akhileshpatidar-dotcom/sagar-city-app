@@ -9019,7 +9019,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
             );
             const cont = document.getElementById("summary-content");
             // SPEED PHASE 1: Circle/Division Mobile/Revenue - pichhla result turant.
-            const scSnapKey = (activeViewLevel !== "DC" && (summaryModule === "MOBILE" || summaryModule === "REVENUE")) ? scSnapshotKey_() : "";
+            const scSnapKey = (activeViewLevel !== "DC" && (summaryModule === "MOBILE" || summaryModule === "REVENUE") && !(summaryModule === "MOBILE" && scMobSumStatus_)) ? scSnapshotKey_() : "";
             const scSnapHost = scSnapKey ? await scShowSnapshot_(cont, scSnapKey) : null;
             if (isStaleSummaryRefresh()) return;
             renderSyncingProgress(scSnapHost || cont, () => refreshToken === summaryRefreshToken);
@@ -9268,12 +9268,13 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 // nahi hai, unka compact summary (IndexedDB) ho to 27MB master ka
                 // intezaar nahi; master background me aata hai aur kuch badla ho to
                 // report khud dobara banti hai. Pehli baar (cache nahi) - pehle jaisa.
+                const scMobSt_ = scMobSumStatus_ || ""; // p30
                 let mobileDcSummaryCacheMap = null;
                 if (activeViewLevel !== "DC") {
                     mobileDcSummaryCacheMap = await loadMobileDcSummaryCacheMap_(targetMobileDcs);
                     if (isStaleSummaryRefresh()) return;
                     const mobileMastersMissing = targetMobileDcs.filter((dc) => !getConsumerRows(dc).length && getDcConfigByName(dc)?.csvUrl);
-                    if (mobileMastersMissing.length && mobileMastersMissing.every((dc) => mobileDcSummaryCacheMap[normalizeDcName(dc)])) {
+                    if (!scMobSt_ && mobileMastersMissing.length && mobileMastersMissing.every((dc) => mobileDcSummaryCacheMap[normalizeDcName(dc)])) {
                         refreshMobileDcSummaryCacheInBackground_(mobileMastersMissing, mobileDcSummaryCacheMap, () => !isStaleSummaryRefresh() && summaryModule === "MOBILE");
                     } else {
                         await ensureConsumerDataLoadedFor(targetMobileDcs);
@@ -9335,6 +9336,11 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     cloudData = await loadRemoteJson(`${scriptURL}?module=mobile&action=getSummary${mobileSummaryDcParam}`, 30000);
                 }
                 if (isStaleSummaryRefresh()) return;
+                const scMobStCloud_ = {}; // p30: status filter ke liye per-zone updated entries
+                if (scMobSt_) {
+                    await Promise.all(targetMobileDcs.map(async (dc_) => { scMobStCloud_[normalizeDcName(dc_)] = await fetchMobileUpdateDcSummary_(dc_); }));
+                    if (isStaleSummaryRefresh()) return;
+                }
                 uiListSummary = [];
                 grandTC = 0;
                 grandTU = 0;
@@ -9384,15 +9390,18 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     return !(ivrs && fixedSet.has(ivrs));
                 };
 
+                const scMobRowSt_ = (row) => String(getConsumerField(row, ["CONSUMER STATUS"]) || "").trim().toUpperCase();
                 const getStats = (dcName) => {
                     let tc = 0;
                     let tu = 0;
                     let tw = 0;
                     const normDc = normalizeDcName(dcName);
-                    const rows = getConsumerRows(normDc);
+                    const allDcRows_ = getConsumerRows(normDc);
+                    const rows = scMobSt_ ? allDcRows_.filter((r_) => scMobRowSt_(r_) === scMobSt_) : allDcRows_;
+                    const stMap_ = scMobSt_ ? new Map(allDcRows_.map((r_) => [normalizeLookupDigits(getConsumerField(r_, ["IVRS", "IVRS NO", "IVRS NUMBER", "IVRSNO"])), scMobRowSt_(r_)])) : null;
                     tc = rows.length;
                     const fixedSet = getFixedIvrsSetForDc(dcName);
-                    const scCachedDcSummary = (!rows.length && mobileDcSummaryCacheMap) ? mobileDcSummaryCacheMap[normDc] : null;
+                    const scCachedDcSummary = (!scMobSt_ && !rows.length && mobileDcSummaryCacheMap) ? mobileDcSummaryCacheMap[normDc] : null;
                     if (scCachedDcSummary) {
                         // SPEED PHASE 1: master abhi memory me nahi - compact summary se wahi ginti.
                         const fromCache = computeMobileWrongFromDcSummary_(scCachedDcSummary, fixedSet);
@@ -9401,7 +9410,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     } else {
                     // Duplicate-count sirf abhi-bhi-wrong consumers se (Wrong Mobile No
                     // List screen jaisa hi) - taki dono jagah ka number match kare.
-                    const stillActiveRowsForDup = rows.filter((row) => {
+                    const stillActiveRowsForDup = allDcRows_.filter((row) => {
                         const ivrs = normalizeLookupDigits(getConsumerField(row, ["IVRS", "IVRS NO", "IVRS NUMBER", "IVRSNO"]));
                         return !(ivrs && fixedSet.has(ivrs));
                     });
@@ -9409,19 +9418,19 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     rows.forEach((row) => {
                         if (isRowStillWrong(row, fixedSet, freqMap)) tw++;
                     });
-                    if (mobileDcSummaryCacheMap) saveMobileDcSummaryIfChanged_(normDc, rows, getMobileFieldFromRow, mobileDcSummaryCacheMap[normDc]);
+                    if (mobileDcSummaryCacheMap) saveMobileDcSummaryIfChanged_(normDc, allDcRows_, getMobileFieldFromRow, mobileDcSummaryCacheMap[normDc]);
                     }
-                    const aggregateUpdated = getAggregateUpdatedCount(dcName);
+                    const aggregateUpdated = scMobSt_ ? null : getAggregateUpdatedCount(dcName);
                     if (aggregateUpdated !== null) {
                         tu = aggregateUpdated;
                     } else {
-                        cloudData.forEach((u) => {
+                        (scMobSt_ ? (scMobStCloud_[normDc] || []) : cloudData).forEach((u) => {
                             const ts = (u.date || "").trim();
                             const uDc = (u.dc || "").trim().toUpperCase();
                             const mobileVal = u.correct_mobile || "";
                             const hasMobile = mobileVal.toString().trim().length === 10;
                             const matchesDate = matchesProgressDate(ts, summaryMode, dStr, mStr);
-                            if (uDc === normDc && hasMobile && matchesDate) tu++;
+                            if (uDc === normDc && hasMobile && matchesDate && (!scMobSt_ || stMap_.get(normalizeLookupDigits(u.ivrs || "")) === scMobSt_)) tu++;
                         });
                     }
                     return { tc, tu, tw };
@@ -9436,13 +9445,14 @@ const MASTER_SECURE_API_URL = "";        (function () {
                         return !(ivrs && fixedSet.has(ivrs));
                     });
                     const freqMap = computeMobileDuplicateFreqMap(stillActiveDcRowsForDup, getMobileFieldFromRow);
-                    dcRows.forEach((row) => {
+                    const scMobDcSt_ = scMobSt_ ? new Map(dcRows.map((r_) => [normalizeLookupDigits(getConsumerField(r_, ["IVRS", "IVRS NO", "IVRS NUMBER", "IVRSNO"])), scMobRowSt_(r_)])) : null;
+                    (scMobSt_ ? dcRows.filter((r_) => scMobRowSt_(r_) === scMobSt_) : dcRows).forEach((row) => {
                         const h = getConsumerField(row, ["HQ", "HQ NAME", "HEADQUARTER", "HEAD QUARTER", "H.Q."], "GENERAL").trim().toUpperCase() || "GENERAL";
                         stats[h] = stats[h] || { tc: 0, tu: 0, tw: 0 };
                         stats[h].tc++;
                         if (isRowStillWrong(row, fixedSet, freqMap)) stats[h].tw++;
                     });
-                    if (mobileAggregateData) {
+                    if (mobileAggregateData && !scMobSt_) {
                         mobileAggregateData.counts.forEach((row) => {
                             if (normalizeDcName(row.dc || "") !== normalizeDcName(activeDC)) return;
                             const uHq = String(row.hq || "GENERAL").trim().toUpperCase();
@@ -9450,14 +9460,14 @@ const MASTER_SECURE_API_URL = "";        (function () {
                             stats[uHq].tu += Number(row.count) || 0;
                         });
                     } else {
-                        cloudData.forEach((u) => {
+                        (scMobSt_ ? (scMobStCloud_[normalizeDcName(activeDC)] || []) : cloudData).forEach((u) => {
                             const ts = (u.date || "").trim();
                             const uDc = (u.dc || "").trim().toUpperCase();
                             const uHq = (u.hq || "GENERAL").trim().toUpperCase();
                             const mobileVal = u.correct_mobile || "";
                             const hasMobile = mobileVal.toString().trim().length === 10;
                             const matchesDate = matchesProgressDate(ts, summaryMode, dStr, mStr);
-                            if (uDc === normalizeDcName(activeDC) && hasMobile && matchesDate) {
+                            if (uDc === normalizeDcName(activeDC) && hasMobile && matchesDate && (!scMobSt_ || scMobDcSt_.get(normalizeLookupDigits(u.ivrs || "")) === scMobSt_)) {
                                 if (!stats[uHq]) stats[uHq] = { tc: 0, tu: 0, tw: 0 };
                                 stats[uHq].tu++;
                             }
@@ -9532,8 +9542,10 @@ const MASTER_SECURE_API_URL = "";        (function () {
         // Updated Mobile No list + Wrong Mobile No list (Zone ya poore Division ki, Zone filter + Consumer Status filter).
         // Wahi builders use hote hain jo Zone 3-dots lists me hain (buildMobileUpdateListRows / buildMobileUpdateWrongListRows).
         var scMobLists_ = { zone: "", status: "", zones: [] };
+        var scMobSumStatus_ = ""; // p30: Mobile report Consumer Status filter (summary + lists)
+        function scMobListsStatusChange_(v) { scMobSumStatus_ = (v === "ACTIVE" || v === "INACTIVE") ? v : ""; scMobLists_.status = scMobSumStatus_; refreshSummary(); }
         function scMobListsBlockHtml_(zones) {
-            scMobLists_ = { zone: "", status: "", zones: (zones || []).map((z) => normalizeDcName(z)) };
+            scMobLists_ = { zone: "", status: scMobSumStatus_, zones: (zones || []).map((z) => normalizeDcName(z)) };
             const sel = "width:100%; height:38px; margin:6px auto 0; display:block; border:1.5px solid #fca5a5; border-radius:12px; padding:0 12px; font-size:0.74rem; font-weight:950; color:#991b1b; background:#ffffff;";
             const btn = (kind, label, color) => `<div style="margin-top:8px; font-size:0.66rem; font-weight:950; color:#991b1b; text-align:left;">${label}</div>
                 <div style="display:flex; gap:10px; margin-top:4px;">
@@ -9542,9 +9554,9 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 </div>`;
             return `<div id="sc-mob-lists" style="width:100%; margin-top:14px; border:1.5px solid #fca5a5; border-radius:16px; padding:10px; background:#fff1f2;">
                 <div style="text-align:center; font-size:0.78rem; font-weight:950; color:#991b1b; text-transform:uppercase;">Mobile No Lists</div>
-                <div style="text-align:center; font-size:0.58rem; font-weight:850; color:#475569; margin-top:2px;">Full consumer-wise list (PDF / Excel). Updated list follows the Daily / Monthly date selected above.</div>
+                <div style="text-align:center; font-size:0.58rem; font-weight:850; color:#475569; margin-top:2px;">Full consumer-wise list (PDF / Excel). Updated list follows the Daily / Monthly date selected above. Consumer Status also filters the summary above.</div>
                 ${scMobLists_.zones.length > 1 ? `<select onchange="scMobListsSet_('zone', this.value)" style="${sel}"><option value="">All Zones</option>${scMobLists_.zones.map((z) => `<option value="${escapeHtml(z)}">${escapeHtml(z)}</option>`).join("")}</select>` : ""}
-                <select onchange="scMobListsSet_('status', this.value)" style="${sel}"><option value="">All Consumer Status</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select>
+                <select onchange="scMobListsStatusChange_(this.value)" style="${sel}"><option value="">All Consumer Status</option><option value="ACTIVE" ${scMobSumStatus_ === "ACTIVE" ? "selected" : ""}>Active</option><option value="INACTIVE" ${scMobSumStatus_ === "INACTIVE" ? "selected" : ""}>Inactive</option></select>
                 ${btn("updated", "Updated Mobile No List")}
                 ${btn("wrong", "Wrong Mobile No List (still wrong)")}
                 <div id="sc-mob-lists-download-status" style="display:none; text-align:center; font-weight:900; border-radius:12px; padding:8px; width:100%; margin-top:8px; border:1.2px solid #fda4af; font-size:0.72rem;"></div>
