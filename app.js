@@ -1021,11 +1021,17 @@ const MASTER_SECURE_API_URL = "";        (function () {
         let mobileUpdateWrongListLoadedDcKey = "";
         let mobileUpdateWrongListHq = "";
         let mobileUpdateWrongListVillage = "";
+        let mobileUpdateWrongListStatus = ""; // p29: ""/ACTIVE/INACTIVE
+        function mwlAllRows_() { return mobileUpdateWrongListStatus ? mobileUpdateWrongListAllRows.filter((r) => r.cstatus === mobileUpdateWrongListStatus) : mobileUpdateWrongListAllRows; }
+        function mwlStatusNote_() { return mobileUpdateWrongListStatus ? ` | Consumer Status: ${scStatusLabel_(mobileUpdateWrongListStatus)}` : ""; }
+        function setMobileUpdateWrongListStatus(value) { mobileUpdateWrongListStatus = value === "ACTIVE" || value === "INACTIVE" ? value : ""; renderMobileUpdateWrongList(); }
         let mobileUpdateWrongListRenderToken = 0;
 
         function initMobileUpdateWrongList() {
             mobileUpdateWrongListHq = "";
             mobileUpdateWrongListVillage = "";
+            mobileUpdateWrongListStatus = "";
+            { const stSel_ = document.getElementById("mobile-update-wrong-list-status"); if (stSel_) stSel_.value = ""; }
             const scopeLabel = document.getElementById("mobile-update-wrong-list-scope-label");
             if (scopeLabel) scopeLabel.innerText = activeDC ? `Zone: ${activeDC} - Consumers with Wrong / Missing Mobile No` : "Consumers with Wrong / Missing Mobile No";
             loadMobileUpdateWrongListData();
@@ -1082,6 +1088,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                         consumerName: row.consumerName || "",
                         hqName: String(row.hqName || "GENERAL").trim().toUpperCase() || "GENERAL",
                         village: String(row.village || "UNKNOWN").trim().toUpperCase() || "UNKNOWN",
+                        cstatus: String(row.consumerStatus || "").trim().toUpperCase(),
                         rawMobile,
                         reason,
                         fixed: !!updatedMobileByIvrs[ivrs]
@@ -1141,7 +1148,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
             const villageSelect = document.getElementById("mobile-update-wrong-list-village");
             const downloadRow = document.getElementById("mobile-update-wrong-list-download-row");
             if (!tableBox) return;
-            const allRows = mobileUpdateWrongListAllRows;
+            const allRows = mwlAllRows_();
 
             if (hqSelect) {
                 populateRevenueSelect(hqSelect, getRevenueUniqueValues(allRows, "hqName"), "ALL HQ");
@@ -1239,7 +1246,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
         const MOBILE_UPDATE_WRONG_LIST_DETAIL_HEADERS = ["S.NO", "IVRS NO", "CONSUMER NAME", "GROUP", "MOBILE NO (WRONG)", "REASON"];
 
         function getMobileUpdateWrongListDetailRowsForHq(hqName) {
-            return mobileUpdateWrongListAllRows
+            return mwlAllRows_()
                 .filter((row) => row.hqName === hqName && !row.fixed)
                 .sort((a, b) => (a.rawMobile || "").localeCompare(b.rawMobile || ""))
                 .map((row, index) => [index + 1, row.ivrsNo, row.consumerName, row.village, row.rawMobile || "EMPTY", row.reason || ""]);
@@ -1254,8 +1261,8 @@ const MASTER_SECURE_API_URL = "";        (function () {
             try {
                 const summaryHeaders = ["FEEDER NAME", "TOTAL WRONG", "UPDATED"];
                 const summaryBodyRows = mobileUpdateWrongListSummaryRows.map((row) => [row.hqName, row.total, row.updated]);
-                const reportTitle = `Wrong Mobile No List - Zone ${activeDC}`;
-                const scopeLine = `Scope: Zone - ${activeDC} (All Feeders)`;
+                const reportTitle = `Wrong Mobile No List - Zone ${activeDC}${mobileUpdateWrongListStatus ? " - " + scStatusLabel_(mobileUpdateWrongListStatus) : ""}`;
+                const scopeLine = `Scope: Zone - ${activeDC} (All Feeders)${mwlStatusNote_()}`;
                 const fileName = `${reportTitle}`.replace(/[\/:*?"<>|]+/g, "_");
                 if (type === "PDF") {
                     if (!window.jspdf?.jsPDF) { setMobileUpdateWrongListDownloadState(false, "PDF library could not be loaded", false); return; }
@@ -1305,8 +1312,8 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 const headers = MOBILE_UPDATE_WRONG_LIST_DETAIL_HEADERS;
                 const bodyRows = mobileUpdateWrongListCurrentDetailRows.map((row, index) => [index + 1, row.ivrsNo, row.consumerName, row.village, row.rawMobile || "EMPTY", row.reason || ""]);
                 const scopeText = mobileUpdateWrongListVillage ? `HQ ${mobileUpdateWrongListHq} - Village ${mobileUpdateWrongListVillage}` : `HQ ${mobileUpdateWrongListHq}`;
-                const reportTitle = `Wrong Mobile No List - Zone ${activeDC} - ${scopeText}`;
-                const scopeLine = `Scope: Zone - ${activeDC} (${scopeText})`;
+                const reportTitle = `Wrong Mobile No List - Zone ${activeDC} - ${scopeText}${mobileUpdateWrongListStatus ? " - " + scStatusLabel_(mobileUpdateWrongListStatus) : ""}`;
+                const scopeLine = `Scope: Zone - ${activeDC} (${scopeText})${mwlStatusNote_()}`;
                 const fileName = `${reportTitle}`.replace(/[\/:*?"<>|]+/g, "_");
                 if (type === "PDF") {
                     if (!window.jspdf?.jsPDF) { setMobileUpdateWrongListDownloadState(false, "PDF library could not be loaded", false); return; }
@@ -1419,6 +1426,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                         oldMobile: row.mobileNo || "",
                         updatedMobile: info.mobile,
                         updatedDate: info.date,
+                        cstatus: String(row.consumerStatus || "").trim().toUpperCase(),
                         status: "UPDATED"
                     };
                 })
@@ -9511,10 +9519,110 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     </div>
                     <div id="progress-summary-download-status" style="display:none; text-align:center; font-weight:900; border-radius:16px; padding:10px 12px; width:100%; margin-top:12px;"></div>
                 </div>`;
+                html += scMobListsBlockHtml_(activeViewLevel === "DC" ? [activeDC] : targetMobileDcs); // p29
                 cont.innerHTML = html;
                 if (scSnapKey) scSaveSnapshot_(scSnapKey, cont.innerHTML); // SPEED PHASE 1
             } catch (e) {
                 cont.innerHTML = '<p class="text-center text-red-500 py-10 font-black">ERROR FETCHING DATA</p>';
+            }
+        }
+
+
+        // ===== p29 (2026-12-04, USER REQUEST): Report section > Mobile Update me Summary ke sath LIST bhi =====
+        // Updated Mobile No list + Wrong Mobile No list (Zone ya poore Division ki, Zone filter + Consumer Status filter).
+        // Wahi builders use hote hain jo Zone 3-dots lists me hain (buildMobileUpdateListRows / buildMobileUpdateWrongListRows).
+        var scMobLists_ = { zone: "", status: "", zones: [] };
+        function scMobListsBlockHtml_(zones) {
+            scMobLists_ = { zone: "", status: "", zones: (zones || []).map((z) => normalizeDcName(z)) };
+            const sel = "width:100%; height:38px; margin:6px auto 0; display:block; border:1.5px solid #fca5a5; border-radius:12px; padding:0 12px; font-size:0.74rem; font-weight:950; color:#991b1b; background:#ffffff;";
+            const btn = (kind, label, color) => `<div style="margin-top:8px; font-size:0.66rem; font-weight:950; color:#991b1b; text-align:left;">${label}</div>
+                <div style="display:flex; gap:10px; margin-top:4px;">
+                    <button type="button" id="sc-mob-${kind}-pdf-btn" onclick="scMobListsDownload_('${kind}','PDF')" style="flex:1; height:34px; border:none; border-radius:11px; background:#ef4444; color:#ffffff; font-size:0.72rem; font-weight:950;">PDF</button>
+                    <button type="button" id="sc-mob-${kind}-excel-btn" onclick="scMobListsDownload_('${kind}','EXCEL')" style="flex:1; height:34px; border:none; border-radius:11px; background:#16a34a; color:#ffffff; font-size:0.72rem; font-weight:950;">EXCEL</button>
+                </div>`;
+            return `<div id="sc-mob-lists" style="width:100%; margin-top:14px; border:1.5px solid #fca5a5; border-radius:16px; padding:10px; background:#fff1f2;">
+                <div style="text-align:center; font-size:0.78rem; font-weight:950; color:#991b1b; text-transform:uppercase;">Mobile No Lists</div>
+                <div style="text-align:center; font-size:0.58rem; font-weight:850; color:#475569; margin-top:2px;">Full consumer-wise list (PDF / Excel). Updated list follows the Daily / Monthly date selected above.</div>
+                ${scMobLists_.zones.length > 1 ? `<select onchange="scMobListsSet_('zone', this.value)" style="${sel}"><option value="">All Zones</option>${scMobLists_.zones.map((z) => `<option value="${escapeHtml(z)}">${escapeHtml(z)}</option>`).join("")}</select>` : ""}
+                <select onchange="scMobListsSet_('status', this.value)" style="${sel}"><option value="">All Consumer Status</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select>
+                ${btn("updated", "Updated Mobile No List")}
+                ${btn("wrong", "Wrong Mobile No List (still wrong)")}
+                <div id="sc-mob-lists-download-status" style="display:none; text-align:center; font-weight:900; border-radius:12px; padding:8px; width:100%; margin-top:8px; border:1.2px solid #fda4af; font-size:0.72rem;"></div>
+            </div>`;
+        }
+        function scMobListsSet_(key, value) { scMobLists_[key] = value || ""; }
+        function scMobListsState_(isLoading, message, ok) {
+            const box = document.getElementById("sc-mob-lists-download-status");
+            ["updated", "wrong"].forEach((k) => ["pdf", "excel"].forEach((t) => {
+                const b = document.getElementById(`sc-mob-${k}-${t}-btn`);
+                if (b) { b.disabled = isLoading; b.style.opacity = isLoading ? "0.65" : "1"; b.style.pointerEvents = isLoading ? "none" : "auto"; }
+            }));
+            if (!box) return;
+            box.style.display = message ? "block" : "none";
+            box.style.background = ok ? "#ecfdf5" : "#fff1f2";
+            box.style.borderColor = ok ? "#86efac" : "#fda4af";
+            box.style.color = ok ? "#166534" : "#991b1b";
+            box.innerHTML = (isLoading ? `<span class="btn-inline-spinner" style="border-color: rgba(22,101,52,0.35); border-top-color: #166534; vertical-align: -1px;"></span>` : "") + escapeHtml(message || "");
+        }
+        async function scMobListsDownload_(kind, type) {
+            const label = type === "PDF" ? "PDF" : "Excel";
+            scMobListsState_(true, `${label} download in progress... please wait`, true);
+            try {
+                const zones = scMobLists_.zone ? [scMobLists_.zone] : scMobLists_.zones.slice();
+                if (!zones.length) throw new Error("Zone is not selected");
+                const status = scMobLists_.status;
+                let period = { mode: "ALL" };
+                if (kind === "updated") {
+                    const raw = document.getElementById("report-date")?.value;
+                    if (raw && (summaryMode === "DAILY" || summaryMode === "MONTHLY")) {
+                        const parsed = parseSummarySelection(raw, summaryMode);
+                        period = { mode: summaryMode, dStr: parsed.daily, mStr: parsed.monthly, label: parsed.label };
+                    }
+                }
+                const out = [];
+                for (const dc of zones) {
+                    await ensureConsumerDataLoadedFor([dc]);
+                    const cloudData = await fetchMobileUpdateDcSummary_(dc);
+                    const rows = getConsumerRows(dc).map(mapRevenueConsumerRow).filter((r) => normalizeLookupDigits(r.ivrsNo));
+                    const list = kind === "updated"
+                        ? buildMobileUpdateListRows(rows, dc, cloudData, period)
+                        : buildMobileUpdateWrongListRows(rows, dc, cloudData).filter((r) => !r.fixed);
+                    list.forEach((r) => { if (!status || r.cstatus === status) out.push({ ...r, zone: normalizeDcName(dc) }); });
+                }
+                if (!out.length) { scMobListsState_(false, kind === "updated" ? "No consumer mobile number was updated in this period" : "No wrong mobile number found in this selection", false); return; }
+                out.sort((a, b) => a.zone.localeCompare(b.zone) || a.hqName.localeCompare(b.hqName) || (kind === "wrong" ? String(a.rawMobile || "").localeCompare(String(b.rawMobile || "")) : String(a.village).localeCompare(String(b.village))));
+                const stTxt = (v) => (v === "ACTIVE" ? "ACTIVE" : (v === "INACTIVE" ? "INACTIVE" : "-"));
+                const headers = kind === "updated"
+                    ? ["S.NO", "ZONE NAME", "FEEDER NAME", "GROUP", "IVRS NO", "CONSUMER NAME", "CONSUMER STATUS", "OLD MOBILE NO", "UPDATED MOBILE NO", "UPDATED DATE"]
+                    : ["S.NO", "ZONE NAME", "FEEDER NAME", "GROUP", "IVRS NO", "CONSUMER NAME", "CONSUMER STATUS", "MOBILE NO (WRONG)", "REASON"];
+                const bodyRows = out.map((r, i) => kind === "updated"
+                    ? [i + 1, r.zone, r.hqName, r.village, r.ivrsNo, r.consumerName, stTxt(r.cstatus), r.oldMobile, r.updatedMobile, r.updatedDate]
+                    : [i + 1, r.zone, r.hqName, r.village, r.ivrsNo, r.consumerName, stTxt(r.cstatus), r.rawMobile || "EMPTY", r.reason || ""]);
+                const scopeName = scMobLists_.zone ? `Zone ${scMobLists_.zone}` : (zones.length === 1 ? `Zone ${zones[0]}` : "All Zones");
+                const periodLabel = kind === "updated" ? (period.mode === "ALL" ? "All Time" : (period.label || period.dStr || period.mStr || "All Time")) : "";
+                const reportTitle = kind === "updated" ? `Mobile No Update List - ${scopeName}` : `Wrong Mobile No List - ${scopeName}`;
+                const lines = [`Scope: ${scopeName}  |  Consumer Status: ${scStatusLabel_(status)}  |  Total: ${out.length}`];
+                if (kind === "updated") lines.push(`Period: ${periodLabel}`);
+                const fileName = `${reportTitle}-${status ? scStatusLabel_(status) : "All"}${periodLabel ? "-" + periodLabel : ""}`.replace(/[\\/:*?"<>|]+/g, "_");
+                if (type === "PDF") {
+                    if (!window.jspdf?.jsPDF) { scMobListsState_(false, "PDF library could not be loaded", false); return; }
+                    const { jsPDF } = window.jspdf;
+                    const doc = new jsPDF({ orientation: "landscape" });
+                    scPdfHeader_(doc, { title: reportTitle, lines, color: SC_PDF_THEME.mobile });
+                    doc.autoTable({ startY: lines.length > 1 ? 34 : 28, head: [headers], body: bodyRows, theme: "grid", styles: { fontSize: 6.5, cellPadding: 1.5, overflow: "linebreak" }, headStyles: { fillColor: [185, 28, 28] } });
+                    savePdfDocumentForDevice(doc, `${fileName}.pdf`);
+                    scMobListsState_(false, "PDF downloaded", true);
+                    return;
+                }
+                const csvSafe = (value) => { const text = String(value ?? ""); return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text; };
+                const csv = [[reportTitle], ...lines.map((l) => [l]), [], headers, ...bodyRows].map((row) => row.map(csvSafe).join(",")).join("\n");
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+                link.download = `${fileName}.csv`;
+                link.click();
+                scMobListsState_(false, "Excel downloaded", true);
+            } catch (error) {
+                scMobListsState_(false, error?.message || "List download failed", false);
             }
         }
 
