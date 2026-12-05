@@ -1279,7 +1279,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                         if (!detailRows.length) return;
                         doc.addPage();
                         doc.setFontSize(12); doc.setTextColor(0); doc.text(`HQ: ${hqRow.hqName} - Wrong Mobile No List`, 148, 12, { align: "center" });
-                        doc.autoTable({ startY: 18, head: [MOBILE_UPDATE_WRONG_LIST_DETAIL_HEADERS], body: detailRows, theme: "grid", styles: { fontSize: 7, cellPadding: 1.5, overflow: "linebreak" }, headStyles: { fillColor: [185, 28, 28] } });
+                        doc.autoTable({ startY: 18, head: [MOBILE_UPDATE_WRONG_LIST_DETAIL_HEADERS], body: detailRows, theme: "grid", styles: { fontSize: 7, cellPadding: 1.5, overflow: "linebreak" }, headStyles: { fillColor: [185, 28, 28] }, didParseCell: (cd) => { if (cd.section === "body" && cd.column.index === 4) { cd.cell.styles.textColor = [220, 38, 38]; cd.cell.styles.fontStyle = "bold"; } }, });
                     });
                     savePdfDocumentForDevice(doc, `${fileName}.pdf`);
                     setMobileUpdateWrongListDownloadState(false, "PDF downloaded", true);
@@ -1324,7 +1324,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     const { jsPDF } = window.jspdf;
                     const doc = new jsPDF({ orientation: "landscape" });
                     scPdfHeader_(doc, { title: reportTitle, lines: [scopeLine], color: SC_PDF_THEME.mobile });
-                    doc.autoTable({ startY: 28, head: [headers], body: bodyRows, theme: "grid", styles: { fontSize: 7, cellPadding: 1.5, overflow: "linebreak" }, headStyles: { fillColor: [185, 28, 28] } });
+                    doc.autoTable({ startY: 28, head: [headers], body: bodyRows, theme: "grid", styles: { fontSize: 7, cellPadding: 1.5, overflow: "linebreak" }, headStyles: { fillColor: [185, 28, 28] }, didParseCell: (cd) => { if (cd.section === "body" && cd.column.index === 4) { cd.cell.styles.textColor = [220, 38, 38]; cd.cell.styles.fontStyle = "bold"; } } });
                     savePdfDocumentForDevice(doc, `${fileName}.pdf`);
                     setMobileUpdateWrongListDownloadState(false, "PDF downloaded", true);
                     return;
@@ -1509,7 +1509,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     const { jsPDF } = window.jspdf;
                     const doc = new jsPDF({ orientation: "landscape" });
                     scPdfHeader_(doc, { title: reportTitle, lines: [scopeLine, periodLine], color: SC_PDF_THEME.mobile });
-                    doc.autoTable({ startY: 34, head: [headers], body: bodyRows, theme: "grid", styles: { fontSize: 6.5, cellPadding: 1.5, overflow: "linebreak" }, headStyles: { fillColor: [185, 28, 28] } });
+                    doc.autoTable({ startY: 34, head: [headers], body: bodyRows, theme: "grid", styles: { fontSize: 6.5, cellPadding: 1.5, overflow: "linebreak" }, headStyles: { fillColor: [185, 28, 28] }, didParseCell: (cd) => { if (cd.section === "body" && cd.column.index === 7) { cd.cell.styles.textColor = [29, 78, 216]; cd.cell.styles.fontStyle = "bold"; } }, });
                     savePdfDocumentForDevice(doc, `${fileName}.pdf`);
                     setMobileUpdateListDownloadState(false, "PDF downloaded", true);
                     return;
@@ -2127,8 +2127,8 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 name: getConsumerField(found, ["NAME", "CONSUMER NAME"]),
                 father: getConsumerField(found, ["FATHER", "FATHER NAME"]),
                 old: normalizeMobileDisplayValue(getConsumerField(found, ["OLD MOBILE", "OLD MOBILE NO", "OLD MOBILE NUMBER", "MOBILE NO", "MOBILE NUMBER"])),
-                addr: getConsumerField(found, ["ADDRESS", "ADDR", "VILLAGE"]),
-                hq: getConsumerField(found, ["HQ", "HQ NAME", "HEADQUARTER", "HEAD QUARTER", "H.Q."])
+                addr: getConsumerField(found, ["ADDRESS", "ADDR", "VILLAGE", "GROUP"]),
+                hq: getConsumerField(found, ["HQ", "HQ NAME", "HEADQUARTER", "HEAD QUARTER", "H.Q.", "FEEDER NAME", "FEEDER"])
             };
             document.getElementById("res-ivrs").innerText = currentData.ivrs;
             document.getElementById("res-name").innerText = currentData.name;
@@ -9014,6 +9014,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
             const viewLevelAtStart = activeViewLevel;
             const dcAtStart = activeDC;
             const divAtStart = activeDiv;
+            const scMobQ_ = scMobQuick_ && summaryModule === "MOBILE"; scMobQuick_ = false; // p33
             const isStaleSummaryRefresh = () => (
                 refreshToken !== summaryRefreshToken ||
                 moduleAtStart !== summaryModule ||
@@ -9023,10 +9024,10 @@ const MASTER_SECURE_API_URL = "";        (function () {
             );
             const cont = document.getElementById("summary-content");
             // SPEED PHASE 1: Circle/Division Mobile/Revenue - pichhla result turant.
-            const scSnapKey = (activeViewLevel !== "DC" && (summaryModule === "MOBILE" || summaryModule === "REVENUE") && !(summaryModule === "MOBILE" && scMobSumStatus_)) ? scSnapshotKey_() : "";
+            const scSnapKey = (activeViewLevel !== "DC" && (summaryModule === "MOBILE" || summaryModule === "REVENUE") && !(summaryModule === "MOBILE" && scMobSumStatus_) && !scMobQ_) ? scSnapshotKey_() : "";
             const scSnapHost = scSnapKey ? await scShowSnapshot_(cont, scSnapKey) : null;
             if (isStaleSummaryRefresh()) return;
-            renderSyncingProgress(scSnapHost || cont, () => refreshToken === summaryRefreshToken);
+            if (!scMobQ_) renderSyncingProgress(scSnapHost || cont, () => refreshToken === summaryRefreshToken);
             const raw = document.getElementById("report-date").value;
             if (!raw) return;
             const parsedSummarySelection = parseSummarySelection(raw, summaryMode);
@@ -9326,7 +9327,10 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     : (() => { const [m, y] = mStr.split("/"); return `${y}-${m}`; })();
                 let cloudData = [];
                 let mobileAggregateData = null;
-                try {
+                const scMobKey_ = [activeViewLevel, activeDC, activeDiv, summaryMode, dStr, mStr].join("|");
+                const scMobHit_ = scMobQ_ && scMobSumCache_ && scMobSumCache_.key === scMobKey_;
+                if (scMobHit_) { mobileAggregateData = scMobSumCache_.agg; cloudData = scMobSumCache_.cloud; }
+                else try {
                     const aggregateResponse = await loadRemoteJson(
                         `${scriptURL}?module=mobile&action=getProgressAggregate&mode=${encodeURIComponent(summaryMode)}&period=${encodeURIComponent(mobileAggregatePeriod)}${mobileSummaryDcParam}`,
                         30000
@@ -9339,6 +9343,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     // Old/unprepared backend: correctness-first legacy fallback.
                     cloudData = await loadRemoteJson(`${scriptURL}?module=mobile&action=getSummary${mobileSummaryDcParam}`, 30000);
                 }
+                if (!scMobHit_) scMobSumCache_ = { key: scMobKey_, agg: mobileAggregateData, cloud: cloudData };
                 if (isStaleSummaryRefresh()) return;
                 const scMobStCloud_ = {}; // p30: status filter ke liye per-zone updated entries
                 if (scMobSt_) {
@@ -9451,7 +9456,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     const freqMap = computeMobileDuplicateFreqMap(stillActiveDcRowsForDup, getMobileFieldFromRow);
                     const scMobDcSt_ = scMobSt_ ? new Map(dcRows.map((r_) => [normalizeLookupDigits(getConsumerField(r_, ["IVRS", "IVRS NO", "IVRS NUMBER", "IVRSNO"])), scMobRowSt_(r_)])) : null;
                     (scMobSt_ ? dcRows.filter((r_) => scMobRowSt_(r_) === scMobSt_) : dcRows).forEach((row) => {
-                        const h = getConsumerField(row, ["HQ", "HQ NAME", "HEADQUARTER", "HEAD QUARTER", "H.Q."], "GENERAL").trim().toUpperCase() || "GENERAL";
+                        const h = getConsumerField(row, ["HQ", "HQ NAME", "HEADQUARTER", "HEAD QUARTER", "H.Q.", "FEEDER NAME", "FEEDER"], "GENERAL").trim().toUpperCase() || "GENERAL";
                         stats[h] = stats[h] || { tc: 0, tu: 0, tw: 0 };
                         stats[h].tc++;
                         if (isRowStillWrong(row, fixedSet, freqMap)) stats[h].tw++;
@@ -9547,7 +9552,8 @@ const MASTER_SECURE_API_URL = "";        (function () {
         // Wahi builders use hote hain jo Zone 3-dots lists me hain (buildMobileUpdateListRows / buildMobileUpdateWrongListRows).
         var scMobLists_ = { zone: "", status: "", zones: [] };
         var scMobSumStatus_ = ""; // p30: Mobile report Consumer Status filter (summary + lists)
-        function scMobListsStatusChange_(v) { scMobSumStatus_ = (v === "ACTIVE" || v === "INACTIVE") ? v : ""; scMobLists_.status = scMobSumStatus_; refreshSummary(); }
+        var scMobSumCache_ = null; var scMobQuick_ = false; // p33: status change = no network re-sync, reuse cached aggregate
+        function scMobListsStatusChange_(v) { scMobSumStatus_ = (v === "ACTIVE" || v === "INACTIVE") ? v : ""; scMobLists_.status = scMobSumStatus_; scMobQuick_ = true; refreshSummary(); }
         function scMobListsBlockHtml_(zones) {
             scMobLists_ = { zone: "", status: scMobSumStatus_, zones: (zones || []).map((z) => normalizeDcName(z)) };
             const sel = "width:100%; height:38px; margin:6px auto 0; display:block; border:1.5px solid #fca5a5; border-radius:12px; padding:0 12px; font-size:0.74rem; font-weight:950; color:#991b1b; background:#ffffff;";
@@ -9625,7 +9631,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                     const { jsPDF } = window.jspdf;
                     const doc = new jsPDF({ orientation: "landscape" });
                     scPdfHeader_(doc, { title: reportTitle, lines, color: SC_PDF_THEME.mobile });
-                    doc.autoTable({ startY: lines.length > 1 ? 34 : 28, head: [headers], body: bodyRows, theme: "grid", styles: { fontSize: 6.5, cellPadding: 1.5, overflow: "linebreak" }, headStyles: { fillColor: [185, 28, 28] } });
+                    doc.autoTable({ startY: lines.length > 1 ? 34 : 28, head: [headers], body: bodyRows, theme: "grid", styles: { fontSize: 6.5, cellPadding: 1.5, overflow: "linebreak" }, headStyles: { fillColor: [185, 28, 28] }, didParseCell: (cd) => { if (cd.section === "body" && cd.column.index === (kind === "updated" ? 8 : 7)) { cd.cell.styles.textColor = kind === "updated" ? [29, 78, 216] : [220, 38, 38]; cd.cell.styles.fontStyle = "bold"; } } });
                     savePdfDocumentForDevice(doc, `${fileName}.pdf`);
                     scMobListsState_(false, "PDF downloaded", true);
                     return;
@@ -12720,7 +12726,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
 
         function getConsumerHqName(row, fallback = "GENERAL") {
             const direct = getConsumerField(row, [
-                "HQ", "HQ NAME", "HQNAME", "HEADQUARTER", "HEAD QUARTER", "H.Q.", "H.Q", "H Q", "HQ_NAME"
+                "HQ", "HQ NAME", "HQNAME", "HEADQUARTER", "HEAD QUARTER", "H.Q.", "H.Q", "H Q", "HQ_NAME", "FEEDER NAME", "FEEDER"
             ], "");
             if (direct) return normalizeDcName(direct) || fallback;
 
@@ -20633,7 +20639,7 @@ const MASTER_SECURE_API_URL = "";        (function () {
                 ivrsNo: getConsumerField(row, ["IVRS", "IVRS NO", "IVRS NUMBER"]),
                 consumerName: getConsumerField(row, ["CONSUMER NAME", "NAME"]),
                 fatherName: getConsumerField(row, ["FATHER NAME", "FATHER"]),
-                village: getConsumerField(row, ["VILLAGE", "ADDRESS", "ADDR"]),
+                village: getConsumerField(row, ["VILLAGE", "GROUP", "ADDRESS", "ADDR"]),
                 hqName: getConsumerHqName(row, ""),
                 tariffCategory: getConsumerField(row, ["TARRIF CATEGORY", "TARIFF CATEGORY", "CATEGORY"]),
                 mobileNo: getConsumerField(row, ["MOBILE NO", "MOBILE NUMBER", "MOBILE"]),
