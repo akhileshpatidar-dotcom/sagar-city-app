@@ -1227,10 +1227,15 @@
                 <div id="revenue-search-upload-freshness-ticker" class="ticker-wrap" style="display:none; margin:0 auto 10px; max-width:320px;"><span class="ticker-text" style="color:#ffffff;"></span></div>
                 <div id="revenue-active-dc-label" style="display:none; width:fit-content; max-width:280px; margin:0 auto 10px; background:#eff6ff; border:1.5px solid #bfdbfe; border-radius:10px; padding:6px 14px; text-align:center; font-size:0.72rem; font-weight:950; color:#1d4ed8;"></div>
                 <div id="revenue-search-input-wrapper" class="input-wrapper relative w-full max-w-[280px] mx-auto">
+                    <div id="revenue-ivrs-field" style="position:relative;">
                     <svg style="position:absolute; left:16px; top:50%; transform:translateY(-50%); width:22px; height:22px; color:#0369a1; pointer-events:none;" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z"></path>
                     </svg>
-                    <input type="tel" id="revenue-search-ivrs" class="ivrs-input" placeholder="Search IVRS No" style="padding-left:48px; padding-right:48px; text-align:center;" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,10)">
+                    <input type="tel" id="revenue-search-ivrs" class="ivrs-input" placeholder="Search IVRS No" style="padding-left:48px; padding-right:48px; text-align:center;" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,10); scRevSearchSync_();">
+                    </div>
+                    <div id="revenue-meter-field" style="position:relative; margin-top:8px;">
+                        <input type="text" id="revenue-search-meter" class="ivrs-input" placeholder="Search Meter No" autocomplete="off" autocapitalize="characters" style="padding-left:16px; padding-right:16px; text-align:center; text-transform:uppercase;" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9\-\/ ]/g,'').slice(0,20); scRevSearchSync_();">
+                    </div>
                 </div>
                 <button id="revenue-search-btn" onclick="searchRevenueIvrs()" class="search-btn-custom" style="background:linear-gradient(135deg, #38bdf8 0%, #0369a1 100%); display:inline-flex; align-items:center; justify-content:center; text-align:center;">Search</button>
                 <button id="revenue-search-more-btn" onclick="resetRevenueCollectionSearch()" style="display:none; width:145px; height:34px; margin:-8px auto 0; border:none; border-radius:999px; background:#ef4444; color:#ffffff; font-size:0.68rem; font-weight:950; text-transform:uppercase; box-shadow:0 7px 14px rgba(239,68,68,0.22);">Search More IVRS</button>
