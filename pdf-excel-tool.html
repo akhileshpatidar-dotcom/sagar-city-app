@@ -494,9 +494,7 @@
             progressText.textContent = selectedScanIsPdf ? 'Preparing PDF...' : 'Preparing image...';
             const spinnerEl = document.getElementById('ocrSpinner');
             if (spinnerEl) spinnerEl.style.display = 'inline-block';
-            const scanStartedAt = Date.now();
             let scanTicker = null;
-            let scanAbort = null;
             let scanTimedOut = false;
             const stopTicker = () => { if (scanTicker) { clearInterval(scanTicker); scanTicker = null; } if (spinnerEl) spinnerEl.style.display = 'none'; };
 
@@ -512,34 +510,43 @@
                 }
 
                 progressFill.style.width = '35%';
-                // 2026-12-23: scan me kabhi 30-120 sec lagte hain - isliye ghoomta spinner, beeta hua samay aur
-                // dheere-dheere badhti bar dikhate hain (pehle bar 35% par ruki rehti thi - lagta tha upload atka hai).
+                // 2026-12-23: scan me kabhi 30-120 sec lagte hain (ya Gemini busy hone par request atak jaati hai) - isliye
+                // ghoomta spinner + beeta samay + dheere badhti bar; 100 sec me jawab na aaye to khud ek baar dobara try.
                 const sizeMb = (base64Data.length * 0.75 / 1048576).toFixed(1);
-                const updateTick = () => {
-                    const sec = Math.round((Date.now() - scanStartedAt) / 1000);
-                    const pct = 35 + 49 * (1 - Math.exp(-sec / 50));
-                    progressFill.style.width = pct.toFixed(1) + '%';
-                    progressText.textContent = 'AI is reading the table... ' + sec + ' sec (file ' + sizeMb + ' MB) - please wait, it can take 1-2 minutes';
-                };
-                updateTick();
-                scanTicker = setInterval(updateTick, 500);
-
-                scanAbort = new AbortController();
-                const scanTimeoutId = setTimeout(() => { scanTimedOut = true; scanAbort.abort(); }, 150000);
-                let response;
-                try {
-                    response = await fetch(SCAN_SCRIPT_URL, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-                        signal: scanAbort.signal,
-                        body: JSON.stringify({
-                            action: 'scanTableImage',
-                            image_base64: base64Data,
-                            mime_type: mimeType
-                        })
-                    });
-                } finally {
-                    clearTimeout(scanTimeoutId);
+                const MAX_TRIES = 2, TRY_TIMEOUT_MS = 100000;
+                let response = null, lastErr = null;
+                for (let attempt = 1; attempt <= MAX_TRIES && !response; attempt++) {
+                    const tryStart = Date.now();
+                    const tick = () => {
+                        const sec = Math.round((Date.now() - tryStart) / 1000);
+                        progressFill.style.width = (35 + 49 * (1 - Math.exp(-sec / 50))).toFixed(1) + '%';
+                        progressText.textContent = 'AI is reading the table... ' + sec + ' sec (image ' + sizeMb + ' MB)' + (attempt > 1 ? ' - retry ' + attempt + '/' + MAX_TRIES : ' - please wait, it can take 1-2 minutes');
+                    };
+                    tick();
+                    scanTicker = setInterval(tick, 500);
+                    const ac = new AbortController();
+                    const tm = setTimeout(() => ac.abort(), TRY_TIMEOUT_MS);
+                    try {
+                        response = await fetch(SCAN_SCRIPT_URL, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+                            signal: ac.signal,
+                            body: JSON.stringify({
+                                action: 'scanTableImage',
+                                image_base64: base64Data,
+                                mime_type: mimeType
+                            })
+                        });
+                    } catch (e) {
+                        lastErr = e;
+                        scanTimedOut = !!(e && e.name === 'AbortError');
+                    } finally {
+                        clearTimeout(tm);
+                        clearInterval(scanTicker); scanTicker = null;
+                    }
+                }
+                if (!response) {
+                    throw new Error(scanTimedOut ? 'Server did not respond (tried twice) - please check internet and press Scan again' : ((lastErr && lastErr.message) || 'Network error') + ' - please check internet and press Scan again');
                 }
                 stopTicker();
                 progressFill.style.width = '85%';
@@ -595,9 +602,7 @@
             } catch (error) {
                 stopTicker();
                 progressFill.style.width = '0%';
-                progressText.textContent = scanTimedOut
-                    ? 'Server did not respond within 2.5 minutes - please press Scan again (try a smaller / clearer file if it repeats)'
-                    : 'Scan failed: ' + (error && error.message ? error.message : 'unknown error') + ' - press Scan to try again';
+                progressText.textContent = 'Scan failed: ' + (error && error.message ? error.message : 'unknown error') + ' - press Scan to try again';
             } finally {
                 stopTicker();
                 scanBtn.disabled = false;
